@@ -28,6 +28,21 @@ from .calculator import (
 from .models import Order, OrderAttachment, OrderHistory, OrderItem, OrderNote, OrderStageHistory
 from apps.production.capacity import evaluate_order_capacity
 
+
+def record_stage_change(order: Order, previous_stage: str | None, new_stage: str, user=None) -> OrderStageHistory:
+    """B5: ponto único para gravar mudança de etapa, com os metros do pedido naquele momento.
+
+    Continua sendo um ``OrderStageHistory`` comum, então o sinal ``post_save`` do A4
+    (impressão do recibo ao entrar em "Pagamento confirmado") segue funcionando.
+    """
+    from .metrics import order_meters
+
+    try:
+        meters = order_meters(order) if order.pk else None
+    except Exception:  # noqa: BLE001 — metros nunca podem impedir a mudança de etapa
+        meters = None
+    return OrderStageHistory.objects.create(order=order, previous_stage=previous_stage, new_stage=new_stage, user=user, meters=meters)
+
 ACTIVE_STAGES = {
     Order.Stage.NEW,
     Order.Stage.AWAITING_PAYMENT,
@@ -384,7 +399,7 @@ def approve_quote(*, token: str, sent_fingerprint: str = "", ip: str | None = No
                 update_fields += ["stage", "stage_updated_at"]
         order.save(update_fields=update_fields)
         if order.stage != previous_stage:
-            OrderStageHistory.objects.create(order=order, previous_stage=previous_stage, new_stage=order.stage, user=None)
+            record_stage_change(order, previous_stage, order.stage, None)
         local_now = timezone.localtime(now)
         OrderHistory.objects.create(
             order=order,
@@ -487,7 +502,7 @@ def create_order(*, form, actor, files, request=None) -> Order:
                 action="pagamento_confirmado",
                 description="Pagamento confirmado; dados do comprovante foram registrados.",
             )
-        OrderStageHistory.objects.create(order=order, previous_stage=None, new_stage=Order.Stage.NEW, user=actor)
+        record_stage_change(order, None, Order.Stage.NEW, actor)
         save_order_attachments(order, files, actor, request=request)
         record_audit(actor, "criacao", "pedido", order.pk, after={"numero": order.number, "valor_total": str(order.total_amount)}, request=request)
 

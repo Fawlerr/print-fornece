@@ -378,7 +378,7 @@ def reconcile_order_payment(
     """Atomically synchronize a confirmed Stone payment with the Order and Cash Register.
     Guarantees idempotency: never generates duplicate OrderPayment records.
     """
-    from apps.orders.models import Order, OrderHistory, OrderPayment, OrderStageHistory
+    from apps.orders.models import Order, OrderHistory, OrderPayment
     from apps.orders.services import _snapshot_receipt_on_payment
     from apps.audit.services import record_audit
 
@@ -464,12 +464,9 @@ def reconcile_order_payment(
         if stage_change is not None:
             # Depois do save: o sinal do histórico marca a impressão da nota direto no banco, e um
             # order.save() posterior com o objeto em memória apagaria essa marcação.
-            OrderStageHistory.objects.create(
-                order=order,
-                previous_stage=stage_change,
-                new_stage=Order.Stage.PAYMENT_CONFIRMED,
-                user=actor,
-            )
+            from apps.orders.services import record_stage_change
+
+            record_stage_change(order, stage_change, Order.Stage.PAYMENT_CONFIRMED, actor)
             order.refresh_from_db(fields=["receipt_print_requested_at"])
 
         # Audit & History

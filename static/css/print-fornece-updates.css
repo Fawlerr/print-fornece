@@ -971,3 +971,23 @@ button.kanban-card-action { font-family: inherit; }
 .kanban-toast__actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .kanban-toast__actions .btn { min-height: 40px; }
 @media (max-width: 767px) { .kanban-toast { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+
+/* ===== B4/B5 — Rankings da equipe ===== */
+.ranking-stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.ranking-stats .stat-card small { display: block; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+.ranking-stats .stat-card strong { font-size: 1.4rem; color: var(--text); }
+.ranking-card { margin-bottom: 20px; }
+.ranking-table td, .ranking-table th { vertical-align: middle; }
+.ranking-table .num { text-align: right; white-space: nowrap; }
+.ranking-table .num small { color: var(--muted); }
+.ranking-table tr.is-selected { background: var(--brand-soft); }
+.rank-col { width: 64px; text-align: center; }
+.rank-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; border-radius: 50%; font-weight: 800; color: var(--muted); }
+.rank-badge--1 { background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); border: 1px solid var(--st-aguardando-fg); }
+.rank-badge--2 { background: var(--surface-3); color: var(--text); border: 1px solid var(--line-strong); }
+.rank-badge--3 { background: var(--st-producao-bg); color: var(--st-producao-fg); border: 1px solid var(--st-producao-fg); }
+.rank-bar { margin-top: 6px; height: 6px; max-width: 220px; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
+.rank-bar span { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
+.report-rule-note { font-size: 0.85rem; color: var(--muted); }
+.ranking-sort { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ranking-sort a { min-height: 40px; display: inline-flex; align-items: center; }

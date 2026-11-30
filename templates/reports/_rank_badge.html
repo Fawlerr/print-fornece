@@ -1,0 +1,10 @@
+{% comment %}Pódio (B4/B5): 1º coroa, 2º e 3º destacados.{% endcomment %}
+{% if rank == 1 %}
+  <span class="rank-badge rank-badge--1" title="1º lugar"><i class="fa-solid fa-crown" aria-hidden="true"></i><span class="sr-only">1º</span></span>
+{% elif rank == 2 %}
+  <span class="rank-badge rank-badge--2">2º</span>
+{% elif rank == 3 %}
+  <span class="rank-badge rank-badge--3">3º</span>
+{% else %}
+  <span class="rank-badge">{{ rank }}º</span>
+{% endif %}

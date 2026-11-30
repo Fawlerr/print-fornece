@@ -15,6 +15,7 @@ from apps.accounts.models import SystemSetting, User
 from apps.accounts.permissions import AdministratorRequiredMixin
 from apps.expenses.models import Expense
 from apps.inventory.models import SupplyItem, SupplyMovement
+from apps.orders.metrics import item_meters  # noqa: F401 — fonte única (B5); reexportado para compatibilidade
 from apps.orders.models import Order, OrderItem, OrderPayment, OrderStageHistory
 from apps.payments.models import Cliente
 
@@ -25,17 +26,6 @@ from .mixins import PeriodReportMixin, SummaryMetric
 WEEKDAYS_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 WEEKDAYS_LONG = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"]
 MONTH_NAMES = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
-
-
-def item_meters(item) -> Decimal:
-    """Metros de filme usados por um item (mesma regra usada em todo o sistema)."""
-    if item.calculation_snapshot and "film_used_m" in item.calculation_snapshot:
-        return Decimal(str(item.calculation_snapshot["film_used_m"]))
-    if "metro" in (item.billing_unit or "").lower():
-        return Decimal(str(item.billing_quantity))
-    if item.used_length_cm:
-        return Decimal(str(item.used_length_cm)) / Decimal("100")
-    return Decimal("0.00")
 
 
 def orders_created_in(period, **filters):
@@ -1196,5 +1186,179 @@ class PaymentMethodsReportView(LoginRequiredMixin, PeriodReportMixin, TemplateVi
             "export_sections": [ExportSection(
                 headers=["Data/Hora", "Pedido", "Cliente", "Forma de Pagamento", "Valor (R$)", "Responsável", "Observação"],
                 rows=[[t["date"], t["order"].number, t["client_name"], t["method_label"], t["amount"], t["recorded_by"], t["notes"]] for t in display_transactions],
+            )],
+        }
+
+
+# ---------------------------------------------------------------------------
+# B5 — Ranking de metros por operador, separado por etapa
+# ---------------------------------------------------------------------------
+
+OPERATOR_STAGES = (Order.Stage.PRE_PRESS, Order.Stage.PRODUCTION, Order.Stage.READY)
+STAGE_ORDER = [
+    Order.Stage.NEW, Order.Stage.AWAITING_PAYMENT, Order.Stage.PAYMENT_CONFIRMED,
+    Order.Stage.PRE_PRESS, Order.Stage.PRODUCTION, Order.Stage.READY, Order.Stage.DELIVERED,
+]
+OPERATOR_SORTS = {
+    "finalizados": ("Metros finalizados (Pronto)", Order.Stage.READY),
+    "producao": ("Metros enviados para Produção", Order.Stage.PRODUCTION),
+    "pre": ("Metros enviados para Pré-Impressão", Order.Stage.PRE_PRESS),
+    "total": ("Total de metros movidos", None),
+}
+_STAGE_KEYS = {Order.Stage.PRE_PRESS: "pre", Order.Stage.PRODUCTION: "producao", Order.Stage.READY: "pronto"}
+
+
+def _is_forward(previous: str | None, new: str) -> bool:
+    if previous is None:
+        return True
+    if previous not in STAGE_ORDER or new not in STAGE_ORDER:
+        return False
+    return STAGE_ORDER.index(previous) < STAGE_ORDER.index(new)
+
+
+def first_forward_moves(history_rows) -> dict[tuple[int, str], object]:
+    """Primeira entrada que AVANÇA para cada (pedido, etapa). Movimentos para trás e repetições não contam (P5.2)."""
+    first: dict[tuple[int, str], object] = {}
+    for row in sorted(history_rows, key=lambda h: (h.created_at, h.pk)):
+        if not _is_forward(row.previous_stage, row.new_stage):
+            continue
+        first.setdefault((row.order_id, row.new_stage), row)
+    return first
+
+
+def operator_meters_ranking(period, *, material_type: str = "", sort: str = "finalizados") -> dict:
+    """Regras (B5, respostas do dono):
+    - etapas: Pré-Impressão, Em Produção e "Finalizou" = Pronto pra Retirada (Entregue não entra);
+    - crédito: quem fez a PRIMEIRA entrada que avança naquela etapa; movimentos sem usuário são ignorados;
+    - período pela data do movimento; pedidos hoje cancelados ficam fora;
+    - pedidos de correção/garantia em colunas separadas, fora da métrica principal e da ordenação;
+    - metros gravados no movimento (``OrderStageHistory.meters``); se vazio, calcula na hora.
+    """
+    from apps.orders.metrics import order_meters_split
+
+    in_period = OrderStageHistory.objects.filter(
+        created_at__gte=period.start_at, created_at__lt=period.end_at,
+        new_stage__in=OPERATOR_STAGES, user__isnull=False,
+    ).exclude(order__stage=Order.Stage.CANCELLED)
+    order_ids = set(in_period.values_list("order_id", flat=True))
+    # Considera também movimentos anteriores ao período, para saber qual foi o PRIMEIRO avanço.
+    history = list(
+        OrderStageHistory.objects.filter(order_id__in=order_ids, new_stage__in=OPERATOR_STAGES)
+        .select_related("user").only(
+            "pk", "order_id", "previous_stage", "new_stage", "user__id", "user__name", "user__email",
+            "user__is_active", "meters", "created_at",
+        )
+    )
+    orders = {
+        o.pk: o for o in Order.objects.filter(pk__in=order_ids).only(
+            "pk", "number", "client_name", "is_correction", "stage",
+        ).prefetch_related("items")
+    }
+
+    rows: dict[int, dict] = {}
+    details: dict[int, list] = defaultdict(list)
+    zero = Decimal("0.00")
+    for (order_id, stage), move in first_forward_moves(history).items():
+        if move.user_id is None or not (period.start_at <= move.created_at < period.end_at):
+            continue
+        order = orders.get(order_id)
+        if order is None:
+            continue
+        textil_now, uv_now = order_meters_split(order)
+        total_now = textil_now + uv_now
+        total = move.meters if move.meters is not None else total_now
+        # Divide os metros gravados entre Têxtil e UV na proporção atual dos itens.
+        if total_now > 0:
+            textil = (total * textil_now / total_now).quantize(Decimal("0.01"))
+            uv = total - textil
+        else:
+            textil, uv = total, zero
+        if material_type == "dtf_textil":
+            total, uv = textil, zero
+        elif material_type == "dtf_uv":
+            total, textil = uv, zero
+        if total <= 0:
+            continue
+        user = move.user
+        row = rows.setdefault(user.pk, {
+            "user_id": user.pk,
+            "name": (user.name or user.email) + ("" if user.is_active else " (inativo)"),
+            "pre": zero, "pre_orders": 0, "producao": zero, "producao_orders": 0, "pronto": zero, "pronto_orders": 0,
+            "textil": zero, "uv": zero, "total": zero,
+            "correction_pre": zero, "correction_producao": zero, "correction_pronto": zero, "correction_total": zero,
+        })
+        key = _STAGE_KEYS[stage]
+        if order.is_correction:
+            row[f"correction_{key}"] += total
+            row["correction_total"] += total
+        else:
+            row[key] += total
+            row[f"{key}_orders"] += 1
+            row["textil"] += textil
+            row["uv"] += uv
+            row["total"] += total
+        details[user.pk].append({
+            "order_id": order.pk, "number": order.number, "client_name": order.client_name, "stage": stage,
+            "stage_label": Order.Stage(stage).label, "meters": total, "moved_at": move.created_at,
+            "is_correction": order.is_correction,
+        })
+
+    sort = sort if sort in OPERATOR_SORTS else "finalizados"
+    sort_stage = OPERATOR_SORTS[sort][1]
+    sort_key = _STAGE_KEYS.get(sort_stage, "total") if sort_stage else "total"
+    ranking = sorted(rows.values(), key=lambda r: (r[sort_key], r["producao"], r["total"]), reverse=True)
+    best = ranking[0][sort_key] if ranking else zero
+    for idx, r in enumerate(ranking, start=1):
+        r["rank"] = idx
+        r["sort_value"] = r[sort_key]
+        r["bar"] = float(r[sort_key] / best * 100) if best > 0 else 0.0
+    for items in details.values():
+        items.sort(key=lambda d: d["moved_at"])
+    totals = {k: sum((r[k] for r in ranking), zero) for k in ("pre", "producao", "pronto", "textil", "uv", "total", "correction_total")}
+    return {"ranking": ranking, "details": details, "totals": totals, "sort": sort}
+
+
+class OperatorMetersRankingView(LoginRequiredMixin, AdministratorRequiredMixin, PeriodReportMixin, TemplateView):
+    template_name = "reports/operator_meters.html"
+    report_title = "Ranking de metros por operador"
+    report_slug = "ranking-metros-operador"
+    period_basis = "data do movimento do card"
+    preserved_params = ("material_type", "ordenar")
+
+    def build(self, period):
+        material_type = self.request.GET.get("material_type") or ""
+        if material_type not in {"", "dtf_textil", "dtf_uv"}:
+            material_type = ""
+        data = operator_meters_ranking(period, material_type=material_type, sort=self.request.GET.get("ordenar") or "finalizados")
+        operator = None
+        try:
+            operator_id = int(self.request.GET.get("operador") or 0)
+        except ValueError:
+            operator_id = 0
+        if operator_id:
+            operator = next((r for r in data["ranking"] if r["user_id"] == operator_id), None)
+        ranking, totals = data["ranking"], data["totals"]
+        return {
+            **data,
+            "material_type": material_type,
+            "sort_options": [(key, label) for key, (label, _stage) in OPERATOR_SORTS.items()],
+            "operator": operator,
+            "operator_details": data["details"].get(operator_id, []) if operator else [],
+            "summary": [
+                SummaryMetric("Enviados p/ Pré-Impressão (m)", totals["pre"], "meters"),
+                SummaryMetric("Enviados p/ Produção (m)", totals["producao"], "meters"),
+                SummaryMetric("Finalizados — Pronto (m)", totals["pronto"], "meters"),
+                SummaryMetric("Correção/garantia (m)", totals["correction_total"], "meters"),
+            ],
+            "export_sections": [ExportSection(
+                headers=[
+                    "Posição", "Operador", "Pré-Impressão (m)", "Pedidos", "Produção (m)", "Pedidos",
+                    "Finalizou — Pronto (m)", "Pedidos", "Têxtil (m)", "UV (m)", "Total (m)", "Correção (m)",
+                ],
+                rows=[[
+                    f"{r['rank']}º", r["name"], r["pre"], r["pre_orders"], r["producao"], r["producao_orders"],
+                    r["pronto"], r["pronto_orders"], r["textil"], r["uv"], r["total"], r["correction_total"],
+                ] for r in ranking],
+                totals=["TOTAL", "", totals["pre"], "", totals["producao"], "", totals["pronto"], "", totals["textil"], totals["uv"], totals["total"], totals["correction_total"]],
             )],
         }

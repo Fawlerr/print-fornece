@@ -404,12 +404,18 @@ class OrderStageHistory(models.Model):
     previous_stage = models.CharField(max_length=30, choices=Order.Stage.choices, null=True, blank=True)
     new_stage = models.CharField(max_length=30, choices=Order.Stage.choices)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="order_stage_changes")
+    # B5: metros do pedido no momento do movimento (o ranking não muda se o pedido for editado depois).
+    meters = models.DecimalField("metros no movimento", max_digits=10, decimal_places=2, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "pf_order_stage_history"
         ordering = ["-created_at", "-pk"]
-        indexes = [models.Index(fields=["order", "created_at"], name="pf_stage_order_date")]
+        indexes = [
+            models.Index(fields=["order", "created_at"], name="pf_stage_order_date"),
+            models.Index(fields=["new_stage", "created_at"], name="pf_stage_new_date"),
+            models.Index(fields=["user", "created_at"], name="pf_stage_user_date"),
+        ]
 
 
 class OrderPrintLog(models.Model):

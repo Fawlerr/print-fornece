@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Metros por operador | Print Fornece{% endblock %}
+{% block page_heading %}Ranking de Metros por Operador{% endblock %}
+
+{% block content %}
+  {% include "reports/_report_tabs.html" %}
+
+  <div class="section-heading">
+    <div>
+      <h2>Metros movidos por operador, por etapa</h2>
+      <p>Quem enviou para <strong>Pré-Impressão</strong>, para <strong>Produção</strong> e quem <strong>finalizou</strong> (moveu para Pronto pra Retirada) no período <strong>{{ period.label }}</strong>.</p>
+      <p class="report-rule-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Conta só a primeira vez que o card avança para cada etapa; voltar e avançar de novo não soma. Pedidos cancelados ficam fora; correção/garantia aparece à parte.</p>
+    </div>
+  </div>
+
+  {% include "reports/_period_filter.html" with extra_filters_template="reports/_filters_operator_meters.html" %}
+  {% include "reports/_period_compare.html" %}
+
+  <div class="grid stats-grid ranking-stats">
+    <div class="stat-card"><small>Enviados p/ Pré-Impressão</small><strong>{{ totals.pre|floatformat:2 }} m</strong></div>
+    <div class="stat-card"><small>Enviados p/ Produção</small><strong>{{ totals.producao|floatformat:2 }} m</strong></div>
+    <div class="stat-card"><small>Finalizados (Pronto)</small><strong>{{ totals.pronto|floatformat:2 }} m</strong></div>
+    <div class="stat-card"><small>Correção / garantia</small><strong>{{ totals.correction_total|floatformat:2 }} m</strong></div>
+  </div>
+
+  <section class="card card-pad ranking-card">
+    <div class="table-wrap">
+      <table class="data-table ranking-table">
+        <thead>
+          <tr>
+            <th scope="col" class="rank-col">Posição</th>
+            <th scope="col">Operador</th>
+            <th scope="col" class="num">Enviou p/ Pré-Impressão</th>
+            <th scope="col" class="num">Enviou p/ Produção</th>
+            <th scope="col" class="num">Finalizou (Pronto)</th>
+            <th scope="col" class="num">Têxtil</th>
+            <th scope="col" class="num">UV</th>
+            <th scope="col" class="num">Correção</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in ranking %}
+            <tr{% if operator and operator.user_id == r.user_id %} class="is-selected"{% endif %}>
+              <td class="rank-col">{% include "reports/_rank_badge.html" with rank=r.rank %}</td>
+              <td>
+                <a href="?{{ period.querystring }}{% if material_type %}&material_type={{ material_type }}{% endif %}&ordenar={{ sort }}&operador={{ r.user_id }}#detalhe-operador"><strong>{{ r.name }}</strong></a>
+                <div class="rank-bar" aria-hidden="true"><span style="width: {{ r.bar|floatformat:0 }}%"></span></div>
+              </td>
+              <td class="num">{{ r.pre|floatformat:2 }} m <small>/ {{ r.pre_orders }} ped.</small></td>
+              <td class="num">{{ r.producao|floatformat:2 }} m <small>/ {{ r.producao_orders }} ped.</small></td>
+              <td class="num"><strong>{{ r.pronto|floatformat:2 }} m</strong> <small>/ {{ r.pronto_orders }} ped.</small></td>
+              <td class="num">{{ r.textil|floatformat:2 }} m</td>
+              <td class="num">{{ r.uv|floatformat:2 }} m</td>
+              <td class="num">{{ r.correction_total|floatformat:2 }} m</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="empty-state">Nenhum card foi movido para Pré-Impressão, Produção ou Pronto neste período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if operator %}
+    <section class="card card-pad ranking-card" id="detalhe-operador" aria-labelledby="detalhe-operador-titulo">
+      <h2 id="detalhe-operador-titulo">Pedidos movidos por {{ operator.name }}</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Data/hora</th><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Etapa</th><th scope="col" class="num">Metros</th></tr>
+          </thead>
+          <tbody>
+            {% for d in operator_details %}
+              <tr>
+                <td>{{ d.moved_at|date:"d/m/Y H:i" }}</td>
+                <td><a href="{% url 'production:detail' pk=d.order_id %}">#{{ d.number }}</a>{% if d.is_correction %} <span class="badge">correção</span>{% endif %}</td>
+                <td>{{ d.client_name }}</td>
+                <td>{{ d.stage_label }}</td>
+                <td class="num">{{ d.meters|floatformat:2 }} m</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

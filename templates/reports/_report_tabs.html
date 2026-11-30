@@ -12,6 +12,7 @@
       <a href="{% url 'reports:production' %}?{{ qs }}"{% if current == 'production' %} class="is-active" aria-current="page"{% endif %}><i class="fa-solid fa-print" aria-hidden="true"></i> Produção (metros)</a>
       <a href="{% url 'reports:materials' %}?{{ qs }}"{% if current == 'materials' %} class="is-active" aria-current="page"{% endif %}><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Materiais</a>
       <a href="{% url 'reports:team_ranking' %}?{{ qs }}"{% if current == 'team_ranking' %} class="is-active" aria-current="page"{% endif %}><i class="fa-solid fa-trophy" aria-hidden="true"></i> Ranking da equipe</a>
+      <a href="{% url 'reports:operator_meters' %}?{{ qs }}"{% if current == 'operator_meters' %} class="is-active" aria-current="page"{% endif %}><i class="fa-solid fa-ruler" aria-hidden="true"></i> Metros por operador</a>
       <a href="{% url 'reports:customers_ranking' %}?{{ qs }}"{% if current == 'customers_ranking' %} class="is-active" aria-current="page"{% endif %}><i class="fa-solid fa-users" aria-hidden="true"></i> Ranking de clientes</a>
     {% endif %}
     <a href="{% url 'reports:new_customers' %}?{{ qs }}"{% if current == 'new_customers' %} class="is-active" aria-current="page"{% endif %}><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Clientes novos</a>

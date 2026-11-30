@@ -9,8 +9,8 @@ from django.utils import timezone
 
 from apps.audit.services import record_audit
 from apps.notifications.services import notify_role, notify_user
-from apps.orders.models import Order, OrderHistory, OrderStageHistory
-from apps.orders.services import ACTIVE_STAGES, require_order_access
+from apps.orders.models import Order, OrderHistory
+from apps.orders.services import ACTIVE_STAGES, record_stage_change, require_order_access
 
 from .models import CancellationAttempt
 
@@ -53,7 +53,7 @@ def move_order_stage(*, order_id: int, new_stage: str, actor, request=None) -> O
 
     order.save(update_fields=list(set(update_fields)))
     message = f"Movido de {_stage_label(previous_stage)} para {_stage_label(new_stage)}"
-    OrderStageHistory.objects.create(order=order, previous_stage=previous_stage, new_stage=new_stage, user=actor)
+    record_stage_change(order, previous_stage, new_stage, actor)
     OrderHistory.objects.create(order=order, user=actor, action="mudanca_etapa", description=message)
     record_audit(actor, "mudanca_etapa", "pedido", order.pk, before={"etapa": previous_stage}, after={"etapa": new_stage}, request=request)
     transaction.on_commit(lambda: _notify_stage_change(order, message))
@@ -77,7 +77,7 @@ def finish_order(*, order_id: int, actor, request=None) -> Order:
     order.finished_at = timezone.now()
     order.stage_updated_at = timezone.now()
     order.save(update_fields=["stage", "finished_at", "stage_updated_at", "updated_at"])
-    OrderStageHistory.objects.create(order=order, previous_stage=Order.Stage.READY, new_stage=Order.Stage.DELIVERED, user=actor)
+    record_stage_change(order, Order.Stage.READY, Order.Stage.DELIVERED, actor)
     OrderHistory.objects.create(order=order, user=actor, action="finalizacao", description="Pedido entregue/finalizado.")
     record_audit(actor, "finalizacao", "pedido", order.pk, before={"etapa": Order.Stage.READY}, after={"etapa": Order.Stage.DELIVERED}, request=request)
     transaction.on_commit(lambda: notify_role("administrador", "Pedido entregue", f"{order.number} foi entregue/finalizado.", f"/production/{order.pk}/"))
@@ -192,7 +192,7 @@ def _cancel_order_authorized(*, order_id: int, actor, reason: str, request=None,
     order.cancellation_reason = reason
     order.stage_updated_at = timezone.now()
     order.save(update_fields=["stage", "cancelled_at", "cancelled_by", "cancellation_reason", "stage_updated_at", "updated_at"])
-    OrderStageHistory.objects.create(order=order, previous_stage=previous_stage, new_stage=Order.Stage.CANCELLED, user=actor)
+    record_stage_change(order, previous_stage, Order.Stage.CANCELLED, actor)
     who = getattr(actor, "name", "") or getattr(actor, "email", "")
     if authorization == AUTH_FREE:
         description = f"Pedido cancelado por {who} (cancelamento livre, antes do pagamento). Motivo: {reason}"
@@ -248,7 +248,7 @@ def restore_order(*, order_id: int, actor, request=None) -> Order:
     order.cancelled_by = None
     order.stage_updated_at = timezone.now()
     order.save(update_fields=["stage", "cancelled_at", "cancelled_by", "stage_updated_at", "updated_at"])
-    OrderStageHistory.objects.create(order=order, previous_stage=Order.Stage.CANCELLED, new_stage=Order.Stage.NEW, user=actor)
+    record_stage_change(order, Order.Stage.CANCELLED, Order.Stage.NEW, actor)
     OrderHistory.objects.create(order=order, user=actor, action="restauracao", description="Pedido restaurado para Pedido novo.")
     record_audit(actor, "restauracao", "pedido", order.pk, before={"etapa": Order.Stage.CANCELLED}, after={"etapa": Order.Stage.NEW}, request=request)
     return order
