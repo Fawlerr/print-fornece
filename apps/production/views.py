@@ -65,10 +65,17 @@ def kanban_stage_config(user) -> tuple[list[str], dict]:
     return stages, neighbors
 
 
+def _nfse_enabled() -> bool:
+    from apps.business.models import BusinessSettings
+
+    return BusinessSettings.load().fiscal_enabled
+
+
 def kanban_cards_queryset():
     return Order.objects.select_related("responsible", "notified_whatsapp_by", "ready_notified_by").prefetch_related(
         Prefetch("attachments", queryset=OrderAttachment.objects.filter(removed_at__isnull=True)),
         Prefetch("items", queryset=OrderItem.objects.all()),
+        "fiscal_documents",
     ).annotate(
         attachment_count=Count("attachments", filter=Q(attachments__removed_at__isnull=True))
     )
@@ -153,6 +160,7 @@ class KanbanView(LoginRequiredMixin, TemplateView):
             "active_users": User.objects.filter(is_active=True).only("id", "name").order_by("name"),
             "daily_capacity": get_daily_capacity_overview(),
             "kanban_now": timezone.now().isoformat(),
+            "nfse_enabled": _nfse_enabled(),
         })
         return context
 
@@ -167,6 +175,7 @@ class OrderDetailView(LoginRequiredMixin, DetailView):
             Prefetch("items", queryset=OrderItem.objects.all()),
             Prefetch("notes", queryset=OrderNote.objects.select_related("user")),
             Prefetch("history", queryset=OrderHistory.objects.select_related("user")),
+            "fiscal_documents__events__user",
         )
 
     def get_object(self, queryset=None):
@@ -207,7 +216,41 @@ class OrderDetailView(LoginRequiredMixin, DetailView):
         context["links_pagamento"] = LinkPagamento.objects.filter(order=order).select_related("criado_por")[:10]
         context["link_ativo"] = payment_links.link_ativo(order)
         context["pode_gerar_link"] = payment_links.pode_gerar(self.request.user)
+        context.update(_nfse_context(order, self.request.user))
         return context
+
+
+def _nfse_context(order, user) -> dict:
+    """B1: seção "Nota fiscal (NFS-e)" do detalhe."""
+    from apps.business.models import BusinessSettings
+    from apps.fiscal import services as fiscal
+
+    config = BusinessSettings.load()
+    docs = sorted(order.fiscal_documents.all(), key=lambda d: (d.created_at, d.pk), reverse=True)
+    latest = docs[0] if docs else None
+    context = {
+        "nfse_enabled": config.fiscal_enabled,
+        "nfse_docs": docs,
+        "nfse_doc": latest,
+        "nfse_edited": fiscal.edited_after_issue(order),
+        "nfse_can_operate": fiscal.can_operate(user),
+        "nfse_can_cancel": fiscal.can_cancel(user),
+        "nfse_cancel_codes": fiscal.CANCEL_REASON_CODES.items(),
+        "nfse_has_authorized": any(d.status == "autorizada" for d in docs),
+        "nfse_can_emit": bool(
+            fiscal.nfse_button_visible(order, config) and fiscal.can_operate(user)
+            and not (latest and latest.is_live and latest.environment == config.fiscal_environment)
+        ),
+        "nfse_preview": None,
+        "nfse_problem": None,
+    }
+    if context["nfse_can_emit"]:
+        try:
+            fiscal.check_ready(order, config)
+            context["nfse_preview"] = fiscal.preview(order)
+        except fiscal.FiscalError as exc:
+            context["nfse_problem"] = {"message": exc.messages[0], "link": exc.link, "link_label": exc.link_label}
+    return context
 
 
 @login_required
@@ -235,6 +278,7 @@ def kanban_updates(request):
         since = now - timedelta(minutes=2)
 
     stages, neighbors = kanban_stage_config(request.user)
+    nfse_enabled = _nfse_enabled()
     payload = []
     for order in kanban_cards_queryset().filter(updated_at__gt=since).order_by("updated_at")[:100]:
         visible = order.stage in stages
@@ -246,6 +290,7 @@ def kanban_updates(request):
                 "previous_stage": previous_stage,
                 "next_stage": next_stage,
                 "finalize": order.stage == Order.Stage.READY,
+                "nfse_enabled": nfse_enabled,
             }, request=request)
         payload.append({"id": order.pk, "stage": order.stage, "visible": visible, "html": html})
     return JsonResponse({"now": now.isoformat(), "orders": payload})
@@ -377,6 +422,10 @@ def cancel(request, pk: int):
         messages.error(request, exc.messages[0])
         return redirect("production:detail", pk=pk)
     warnings = list(getattr(order, "_cancel_warnings", []) or [])
+    if request.POST.get("cancel_nfse") == "1":
+        from apps.fiscal.services import cancel_for_cancelled_order
+
+        warnings += cancel_for_cancelled_order(order, request.user, reason)
     if as_json:
         return JsonResponse({"ok": True, "stage": order.stage, "message": "Pedido cancelado.", "warnings": warnings})
     messages.success(request, "Pedido cancelado com sucesso.")

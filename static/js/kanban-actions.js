@@ -2,6 +2,7 @@
  * Ações rápidas nos cards do Kanban.
  * - B3: "Cancelar" em Novo / Aguardando pagamento: abre o modal só com o motivo.
  * - B2: "Avisar pronto" em Em Produção: move para Pronto e avisa o cliente no WhatsApp.
+ * - B1: "Emitir NFS-e" / "Tentar de novo": confirma (valor, cliente, CPF mascarado, falta pagar) e emite.
  * Usa delegação de eventos, então funciona também nos cards trocados pelo polling (A6).
  * Quem decide as regras é sempre o servidor; aqui só mostramos o resultado.
  */
@@ -114,7 +115,7 @@
   }
 
   // ---------- Aviso flutuante (fica fora do card, que pode ser trocado pelo polling) ----------
-  const toast = ({ message, link, linkLabel, onConfirm, confirmLabel }) => {
+  const toast = ({ message, link, linkLabel, onConfirm, confirmLabel, icon = "fa-brands fa-whatsapp", newTab = true }) => {
     document.querySelector(".kanban-toast")?.remove();
     const box = document.createElement("div");
     box.className = "kanban-toast";
@@ -128,9 +129,8 @@
       const a = document.createElement("a");
       a.className = "btn btn-primary";
       a.href = link;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.innerHTML = '<i class="fa-brands fa-whatsapp" aria-hidden="true"></i> ';
+      if (newTab) { a.target = "_blank"; a.rel = "noopener"; }
+      a.innerHTML = `<i class="${icon}" aria-hidden="true"></i> `;
       a.append(linkLabel || "Enviar pelo seu WhatsApp");
       a.addEventListener("click", () => {
         if (onConfirm) setTimeout(() => {
@@ -205,6 +205,48 @@
       button.disabled = false;
       button.innerHTML = original;
     }
+  });
+
+  // ---------- B1: emitir NFS-e / tentar de novo ----------
+  const nfseFailure = (data) => {
+    toast({ message: data.message || "A NFS-e não foi emitida.", link: data.link || "", linkLabel: data.link_label || "Abrir", icon: "fa-solid fa-arrow-right", newTab: false });
+  };
+
+  document.addEventListener("click", async (event) => {
+    const emitButton = event.target.closest("[data-kanban-nfse-emit]");
+    const retryButton = event.target.closest("[data-kanban-nfse-retry]");
+    const button = emitButton || retryButton;
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const original = button.innerHTML;
+    button.disabled = true;
+    try {
+      if (emitButton) {
+        const response = await fetch(button.dataset.nfsePreview, { credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
+        const info = await response.json().catch(() => ({}));
+        if (!response.ok || !info.ok) {
+          nfseFailure(info);
+          button.disabled = false;
+          return;
+        }
+        let question = `Emitir NFS-e de ${info.amount} para ${info.client_name} (${info.document})?`;
+        if (info.unpaid) question += `\n\nAtenção: este pedido ainda não foi pago (falta ${info.unpaid}). Emitir a NFS-e mesmo assim?`;
+        if (!window.confirm(question)) { button.disabled = false; return; }
+      } else if (!window.confirm("Tentar emitir a NFS-e de novo?")) {
+        button.disabled = false;
+        return;
+      }
+      button.textContent = "Emitindo…";
+      const { ok, data } = await postForm(button.dataset.kanbanNfseEmit || button.dataset.kanbanNfseRetry, new FormData());
+      if (ok) toast({ message: data.message || "NFS-e enviada." });
+      else nfseFailure(data);
+      refreshBoard();
+    } catch (_e) {
+      window.alert("Sem conexão. Tente de novo.");
+    }
+    button.disabled = false;
+    button.innerHTML = original;
   });
 
   window.PFKanbanActions = { postForm, refreshBoard, announce, csrfToken, toast };

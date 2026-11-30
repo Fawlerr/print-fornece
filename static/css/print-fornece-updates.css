@@ -960,9 +960,10 @@ button.kanban-card-action { font-family: inherit; }
 .cancel-dialog-error a { color: inherit; text-decoration: underline; }
 
 /* ===== B2 — Avisar pedido pronto ===== */
-.kanban-notify-ready-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; font: inherit; font-size: 0.74rem; font-weight: 800; color: var(--st-pronto-fg, var(--brand-text)); background: var(--st-pronto-bg, var(--brand-soft)); border: 1px solid color-mix(in srgb, var(--st-pronto-fg, var(--brand)) 55%, transparent); cursor: pointer; white-space: nowrap; overflow: hidden; }
+.order-card-ready-row { margin: 0 0 6px; }
+.kanban-notify-ready-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; font: inherit; font-size: 0.74rem; font-weight: 800; color: var(--st-pronto-fg, var(--brand-text)); background: var(--st-pronto-bg, var(--brand-soft)); border: 1px solid color-mix(in srgb, var(--st-pronto-fg, var(--brand)) 55%, transparent); cursor: pointer; white-space: nowrap; overflow: hidden; }
 .kanban-notify-ready-btn:disabled { opacity: 0.6; cursor: progress; }
-@media (max-width: 767px) { .kanban-notify-ready-btn { height: 42px; font-size: 0.8rem; } }
+@media (max-width: 767px) { .kanban-notify-ready-btn { height: 44px; font-size: 0.85rem; } }
 .badge-ready-notified, .badge-ready-not-notified { display: inline-flex; align-items: center; gap: 3px; font-size: 0.72rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
 .badge-ready-notified { background: var(--brand-soft); color: var(--brand-text); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); }
 .badge-ready-not-notified { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); border: 1px solid color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); }
@@ -991,3 +992,35 @@ button.kanban-card-action { font-family: inherit; }
 .report-rule-note { font-size: 0.85rem; color: var(--muted); }
 .ranking-sort { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .ranking-sort a { min-height: 40px; display: inline-flex; align-items: center; }
+
+/* ===== B1 — NFS-e ===== */
+.badge-nfse { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 8px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; color: var(--text); background: var(--surface-3); border: 1px solid var(--line-strong); text-decoration: none; }
+.badge-nfse--ok { color: var(--st-confirmado-fg); background: var(--st-confirmado-bg); border-color: color-mix(in srgb, var(--st-confirmado-fg) 55%, transparent); }
+.badge-nfse--error { color: var(--st-cancelado-fg); background: var(--st-cancelado-bg); border-color: color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); }
+.badge-nfse--warn { color: var(--st-aguardando-fg); background: var(--st-aguardando-bg); border-color: color-mix(in srgb, var(--st-aguardando-fg) 55%, transparent); }
+@media (pointer: coarse) { .badge-nfse { min-height: 36px; } }
+.nfse-section { margin-bottom: 20px; }
+.nfse-section h2 { display: flex; align-items: center; gap: 8px; }
+.nfse-doc { border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface-2); }
+.nfse-doc--old { opacity: 0.8; }
+.nfse-doc__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nfse-doc__data { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 10px 0; }
+.nfse-doc__data dt { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+.nfse-doc__data dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.nfse-doc__key { grid-column: 1 / -1; }
+.nfse-homolog { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); font-weight: 800; font-size: 0.8rem; }
+.nfse-status--autorizada { background: var(--st-confirmado-bg); color: var(--st-confirmado-fg); }
+.nfse-status--rejeitada, .nfse-status--erro { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); }
+.nfse-status--cancelada { background: var(--surface-3); color: var(--muted); }
+.nfse-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.nfse-actions form { margin: 0; }
+.nfse-actions .btn, .nfse-emit .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.nfse-emit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.nfse-alert { margin: 8px 0; padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; }
+.nfse-alert--error { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); }
+.nfse-alert--warn { background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); }
+.nfse-alert a { color: inherit; text-decoration: underline; }
+.nfse-events { margin-top: 10px; font-size: 0.85rem; }
+.nfse-events ul { margin: 6px 0 0; padding-left: 18px; }
+.cancel-nfse-option { display: flex !important; flex-direction: row !important; gap: 8px; align-items: flex-start; font-weight: 600; padding: 8px 10px; border-radius: 8px; background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); }
+.cancel-nfse-option input { width: 22px; height: 22px; min-height: 0; flex: none; }

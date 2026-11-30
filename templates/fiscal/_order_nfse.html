@@ -1,0 +1,116 @@
+{% comment %}B1 — seção "Nota fiscal (NFS-e)" do detalhe do pedido. O recibo térmico ("Reimprimir nota") é outra coisa.{% endcomment %}
+{% if nfse_enabled or nfse_docs %}
+<section class="card card-pad nfse-section" id="nfse" aria-labelledby="nfse-title">
+  <div class="section-heading">
+    <h2 id="nfse-title"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Nota fiscal (NFS-e)</h2>
+  </div>
+
+  {% if nfse_edited %}
+    <p class="nfse-alert nfse-alert--warn" role="alert">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      O pedido foi alterado depois da NFS-e (nota R$ {{ nfse_edited.nota|floatformat:2 }}, pedido R$ {{ nfse_edited.pedido|floatformat:2 }}). A nota não é reemitida sozinha.
+    </p>
+  {% endif %}
+
+  {% for doc in nfse_docs %}
+    <article class="nfse-doc{% if not forloop.first %} nfse-doc--old{% endif %}">
+      {% if doc.is_homologation %}<p class="nfse-homolog">HOMOLOGAÇÃO (Produção Restrita) — sem valor fiscal</p>{% endif %}
+      <div class="nfse-doc__head">
+        <strong>{{ doc.badge_label }}</strong>
+        <span class="badge nfse-status nfse-status--{{ doc.status }}">{{ doc.get_status_display }}</span>
+      </div>
+      <dl class="nfse-doc__data">
+        <div><dt>Valor</dt><dd>R$ {{ doc.amount|floatformat:2 }}</dd></div>
+        <div><dt>Solicitada</dt><dd>{{ doc.created_at|date:"d/m/Y H:i" }}{% if doc.requested_by %} por {{ doc.requested_by.name|default:doc.requested_by.email }}{% endif %}</dd></div>
+        {% if doc.issued_at %}<div><dt>Autorizada</dt><dd>{{ doc.issued_at|date:"d/m/Y H:i" }}</dd></div>{% endif %}
+        {% if doc.access_key %}<div class="nfse-doc__key"><dt>Chave de acesso</dt><dd><code>{{ doc.access_key }}</code></dd></div>{% endif %}
+        {% if doc.cancelled_at %}<div><dt>Cancelada</dt><dd>{{ doc.cancelled_at|date:"d/m/Y H:i" }} — {{ doc.cancel_reason }}</dd></div>{% endif %}
+        {% if doc.sent_to_client_at %}<div><dt>Enviada ao cliente</dt><dd>{{ doc.sent_to_client_at|date:"d/m/Y H:i" }}</dd></div>{% endif %}
+      </dl>
+      {% if doc.error_message and doc.status != "autorizada" %}
+        <p class="nfse-alert nfse-alert--error" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{ doc.error_message }}</p>
+      {% endif %}
+
+      {% if forloop.first %}
+        <div class="nfse-actions">
+          {% if doc.status == "autorizada" or doc.status == "cancelada" %}
+            <a class="btn btn-secondary" href="{% url 'fiscal:pdf' pk=doc.pk %}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Baixar NFS-e (PDF)</a>
+            {% if doc.xml_file %}<a class="btn btn-secondary" href="{% url 'fiscal:xml' pk=doc.pk %}"><i class="fa-solid fa-file-code" aria-hidden="true"></i> Baixar XML</a>{% endif %}
+          {% endif %}
+          {% if doc.status == "autorizada" and nfse_can_operate %}
+            <form method="post" action="{% url 'fiscal:send_client' pk=doc.pk %}">{% csrf_token %}
+              <button class="btn btn-secondary" type="submit"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Enviar NFS-e ao cliente</button>
+            </form>
+          {% endif %}
+          {% if nfse_can_operate and doc.status in "pendente processando erro cancelamento_pendente" %}
+            <form method="post" action="{% url 'fiscal:refresh' pk=doc.pk %}">{% csrf_token %}
+              <button class="btn btn-secondary" type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Consultar situação</button>
+            </form>
+          {% endif %}
+          {% if nfse_can_operate and nfse_enabled and order.stage != "cancelado" %}
+            {% if doc.status == "rejeitada" or doc.status == "erro" %}
+              <form method="post" action="{% url 'fiscal:retry' pk=doc.pk %}">{% csrf_token %}
+                <button class="btn btn-primary" type="submit" data-confirm="Tentar emitir a NFS-e de novo?"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tentar de novo</button>
+              </form>
+            {% endif %}
+          {% endif %}
+          {% if nfse_can_cancel and doc.status == "autorizada" %}
+            <button class="btn btn-danger" type="button" data-open-nfse-cancel><i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar NFS-e</button>
+          {% endif %}
+        </div>
+        {% if nfse_can_cancel and doc.status == "autorizada" %}
+          <dialog id="nfse-cancel-dialog" class="pf-dialog" aria-labelledby="nfse-cancel-title">
+            <form method="post" action="{% url 'fiscal:cancel' pk=doc.pk %}">
+              {% csrf_token %}
+              <h2 id="nfse-cancel-title">Cancelar {{ doc.badge_label }}</h2>
+              <p>O cancelamento é enviado à Sefin Nacional e fica no histórico. O prazo para cancelar depende do município; fora do prazo, procure o contador.</p>
+              <label for="nfse-cancel-code">Motivo
+                <select id="nfse-cancel-code" name="reason_code">
+                  {% for code, label in nfse_cancel_codes %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                </select>
+              </label>
+              <label for="nfse-cancel-reason">Explique o motivo <span aria-hidden="true">*</span>
+                <textarea id="nfse-cancel-reason" name="reason" rows="3" required minlength="15" maxlength="255" placeholder="Ex.: valor do serviço lançado errado"></textarea>
+              </label>
+              <div class="pf-dialog__actions">
+                <button type="button" class="btn btn-secondary" data-close-nfse-cancel>Voltar</button>
+                <button type="submit" class="btn btn-danger">Cancelar NFS-e</button>
+              </div>
+            </form>
+          </dialog>
+        {% endif %}
+        {% if doc.events.all %}
+          <details class="nfse-events">
+            <summary>Eventos da NFS-e ({{ doc.events.all|length }})</summary>
+            <ul>
+              {% for ev in doc.events.all %}
+                <li><time>{{ ev.created_at|date:"d/m H:i" }}</time> {{ ev.get_kind_display }} — {{ ev.status }}{% if ev.message %}: {{ ev.message }}{% endif %}{% if ev.user %} ({{ ev.user.name|default:ev.user.email }}){% endif %}</li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+      {% endif %}
+    </article>
+  {% endfor %}
+
+  {% if nfse_can_emit %}
+    {% if nfse_problem %}
+      <p class="nfse-alert nfse-alert--error" role="alert">
+        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{ nfse_problem.message }}
+        {% if nfse_problem.link %}<a href="{{ nfse_problem.link }}">{{ nfse_problem.link_label }}</a>{% endif %}
+      </p>
+    {% elif nfse_preview %}
+      <form method="post" action="{% url 'fiscal:emit' order_pk=order.pk %}" class="nfse-emit">
+        {% csrf_token %}
+        <button class="btn btn-primary" type="submit"
+          data-confirm="Emitir NFS-e de R$ {{ nfse_preview.amount|floatformat:2 }} para {{ nfse_preview.client_name }} ({{ nfse_preview.document_masked }})?{% if nfse_preview.unpaid > 0 %} Atenção: este pedido ainda não foi pago (falta R$ {{ nfse_preview.unpaid|floatformat:2 }}). Emitir a NFS-e mesmo assim?{% endif %}">
+          <i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Emitir NFS-e
+        </button>
+        {% if nfse_preview.unpaid > 0 %}<small class="text-muted">Pedido ainda não quitado (falta R$ {{ nfse_preview.unpaid|floatformat:2 }}).</small>{% endif %}
+      </form>
+    {% endif %}
+  {% elif not nfse_docs %}
+    <p class="text-muted">{% if not nfse_enabled %}A NFS-e está desligada em Configurações.{% elif order.stage == "novo" %}Avance o pedido de "Novo Pedido" para emitir a NFS-e.{% else %}A NFS-e não está disponível para este pedido.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}

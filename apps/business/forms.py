@@ -153,3 +153,75 @@ class ShirtDiscountSettingsForm(forms.ModelForm):
         if enabled and not cleaned.get("shirt_discount_models"):
             self.add_error("shirt_discount_models", "Escolha ao menos um modelo de camisa.")
         return cleaned
+
+
+class FiscalSettingsForm(forms.ModelForm):
+    """B1 — Nota fiscal (NFS-e). Os códigos e alíquotas são preenchidos com o contador."""
+
+    class Meta:
+        model = BusinessSettings
+        fields = [
+            "fiscal_enabled", "fiscal_environment", "fiscal_cnpj", "fiscal_municipal_registration", "fiscal_municipality_ibge",
+            "fiscal_simples_nacional", "fiscal_simples_regime", "fiscal_special_regime",
+            "fiscal_service_code", "fiscal_municipal_tax_code", "fiscal_nbs_code", "fiscal_iss_rate", "fiscal_iss_withheld",
+            "fiscal_total_tax_sn_percent", "fiscal_ibscbs_enabled", "fiscal_ibscbs_cst", "fiscal_ibscbs_class_code",
+            "fiscal_ibscbs_operation_code", "fiscal_dps_series", "fiscal_next_dps_number",
+            "fiscal_service_description_template", "fiscal_send_to_client",
+        ]
+        widgets = {"fiscal_service_description_template": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_fiscal_cnpj(self):
+        from apps.payments.stone.services.normalizers import is_valid_cnpj, only_digits
+
+        value = only_digits(self.cleaned_data.get("fiscal_cnpj"))
+        if value and not is_valid_cnpj(value):
+            raise forms.ValidationError("CNPJ inválido.")
+        return value
+
+    def _digits(self, name: str, size: int, label: str) -> str:
+        value = (self.cleaned_data.get(name) or "").strip()
+        if value and (not value.isdigit() or len(value) != size):
+            raise forms.ValidationError(f"{label} tem {size} dígitos.")
+        return value
+
+    def clean_fiscal_municipality_ibge(self):
+        return self._digits("fiscal_municipality_ibge", 7, "O código IBGE")
+
+    def clean_fiscal_service_code(self):
+        return self._digits("fiscal_service_code", 6, "O código de tributação nacional")
+
+    def clean_fiscal_municipal_tax_code(self):
+        return self._digits("fiscal_municipal_tax_code", 3, "O código de tributação municipal")
+
+    def clean_fiscal_nbs_code(self):
+        return self._digits("fiscal_nbs_code", 9, "O código NBS")
+
+    def clean_fiscal_special_regime(self):
+        value = (self.cleaned_data.get("fiscal_special_regime") or "0").strip()
+        if value not in {"0", "1", "2", "3", "4", "5", "6", "9"}:
+            raise forms.ValidationError("Use o código do regime especial informado pelo contador (0 = nenhum).")
+        return value
+
+    def clean(self):
+        cleaned = super().clean()
+        rate = cleaned.get("fiscal_iss_rate")
+        if rate is not None and not Decimal("0") < rate < Decimal("10"):
+            self.add_error("fiscal_iss_rate", "Use uma alíquota entre 0,01% e 9,99% (ou deixe vazio).")
+        series = cleaned.get("fiscal_dps_series")
+        if series is not None and not 1 <= series <= 49999:
+            self.add_error("fiscal_dps_series", "A série vai de 1 a 49999.")
+        if cleaned.get("fiscal_next_dps_number") is not None and cleaned["fiscal_next_dps_number"] < 1:
+            self.add_error("fiscal_next_dps_number", "O número começa em 1.")
+        template = cleaned.get("fiscal_service_description_template") or ""
+        try:
+            template.format(pedido="", cliente="")
+        except (KeyError, IndexError, ValueError):
+            self.add_error("fiscal_service_description_template", "Use apenas as variáveis {pedido} e {cliente}.")
+        if cleaned.get("fiscal_enabled"):
+            from .models import BusinessSettings as BS
+
+            probe = BS(**{k: v for k, v in cleaned.items() if k.startswith("fiscal_")})
+            missing = probe.fiscal_missing_fields()
+            if missing:
+                self.add_error("fiscal_enabled", "Para ligar a NFS-e, preencha: " + ", ".join(missing) + ".")
+        return cleaned

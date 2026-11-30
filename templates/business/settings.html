@@ -15,12 +15,13 @@
     <a href="#impressao">Impressão da nota</a>
     <a href="#link_pagamento">Link de pagamento</a>
     <a href="#cancelamento">Senha de cancelamento</a>
+    <a href="#nota_fiscal">Nota fiscal (NFS-e)</a>
   </nav>
 
   {% if not config.has_cancellation_pin %}
     <div class="alert alert-danger" role="alert">
       <strong>O administrador precisa definir a senha de cancelamento.</strong>
-      Enquanto ela não for definida, nenhum pedido pode ser cancelado. <a href="#cancelamento">Definir agora</a>.
+      Enquanto ela não for definida, só pedidos em "Novo" ou "Aguardando pagamento" (sem valor recebido) podem ser cancelados. <a href="#cancelamento">Definir agora</a>.
     </div>
   {% endif %}
 
@@ -140,7 +141,8 @@
         <div>
           <h2 id="cancelamento_title">Senha de cancelamento (gerente)</h2>
           <p>
-            Obrigatória para cancelar qualquer pedido. É guardada com criptografia (hash) e nunca aparece na tela nem nos registros.
+            Obrigatória para cancelar pedidos a partir de "Pagamento confirmado" (ou que já receberam algum valor).
+            Em "Novo" e "Aguardando pagamento", sem valor recebido, o cancelamento é livre (só com o motivo). É guardada com criptografia (hash) e nunca aparece na tela nem nos registros.
             Após {{ max_cancel_attempts }} tentativas erradas, o usuário fica bloqueado por 15 minutos.
           </p>
           {% if config.cancellation_pin_updated_at %}
@@ -157,6 +159,40 @@
         {% include "includes/form_fields.html" with form=form %}
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">{% if config.has_cancellation_pin %}Trocar senha{% else %}Definir senha{% endif %}</button>
+        </div>
+      </form>
+    </section>
+  {% endwith %}
+
+  {% with form=forms.nota_fiscal %}
+    <section class="card form-card settings-section" id="nota_fiscal" aria-labelledby="nota_fiscal_title">
+      <div class="section-heading">
+        <div>
+          <h2 id="nota_fiscal_title">Nota fiscal (NFS-e)</h2>
+          <p>
+            Emissão pelo <strong>Emissor Nacional</strong> (gov.br/nfse), sempre pelo botão "Emitir NFS-e" do card ou do pedido — nada é emitido sozinho.
+            O valor da nota é o total do pedido. Os códigos fiscais, a alíquota e o IBS/CBS devem ser conferidos com o contador.
+            Isto não muda o recibo térmico ("Reimprimir nota").
+          </p>
+        </div>
+        <span class="status-pill {% if config.fiscal_enabled %}status-pill--on{% else %}status-pill--off{% endif %}">
+          {% if not config.fiscal_enabled %}Desligada{% elif config.fiscal_is_production %}Ligada em PRODUÇÃO{% else %}Ligada em homologação{% endif %}
+        </span>
+      </div>
+      {% if nfse_certificate %}
+        <p class="{% if nfse_certificate.expiring_soon %}alert alert-danger{% else %}help{% endif %}" role="{% if nfse_certificate.expiring_soon %}alert{% else %}note{% endif %}">
+          Certificado digital A1: {{ nfse_certificate.subject }}, válido até {{ nfse_certificate.not_after|date:"d/m/Y" }}.
+          {% if nfse_certificate.expired %}<strong>Vencido: a NFS-e não pode ser emitida.</strong>{% elif nfse_certificate.expiring_soon %}<strong>Vence em {{ nfse_certificate.days_left }} dia(s): providencie a renovação.</strong>{% endif %}
+        </p>
+      {% else %}
+        <p class="alert alert-danger" role="alert">Nenhum certificado digital A1 cadastrado. Um desenvolvedor precisa enviá-lo em <a href="{% url 'integracoes:chaves' %}#certificado-nfse">Chaves de integração</a>.</p>
+      {% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="section" value="nota_fiscal">
+        {% include "includes/form_fields.html" with form=form %}
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Salvar nota fiscal</button>
         </div>
       </form>
     </section>

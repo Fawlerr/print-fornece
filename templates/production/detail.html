@@ -554,6 +554,8 @@
     </section>
   </div>
 
+  {% include "fiscal/_order_nfse.html" %}
+
   <!-- Visualização da Arte e Arquivos Anexados -->
   <div class="grid two-col">
     <section class="card card-pad">
@@ -707,7 +709,7 @@
   {% if order.stage != "cancelado" and order.stage != "entregue" and order.stage != "finalizado" %}
     {% if cancellation_pin_configured or not cancellation_requires_pin %}
       {% url 'production:cancel' pk=order.pk as cancel_url %}
-      {% include "production/_cancel_dialog.html" with dialog_id="cancel-order-dialog" action_url=cancel_url order_number=order.number requires_pin=cancellation_requires_pin %}
+      {% include "production/_cancel_dialog.html" with dialog_id="cancel-order-dialog" action_url=cancel_url order_number=order.number requires_pin=cancellation_requires_pin nfse_docs=nfse_docs %}
     {% endif %}
   {% endif %}
 {% endblock %}
@@ -1052,6 +1054,15 @@
       submit.disabled = true; submit.textContent = "Cancelando…";
     });
     reason.addEventListener("input", () => reason.setCustomValidity(""));
+  })();
+
+  // B1 — modal de cancelamento da NFS-e (só administrador).
+  (() => {
+    const dialog = document.getElementById("nfse-cancel-dialog");
+    const opener = document.querySelector("[data-open-nfse-cancel]");
+    if (!dialog || !opener) return;
+    opener.addEventListener("click", () => { if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", ""); });
+    dialog.querySelectorAll("[data-close-nfse-cancel]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
   })();
 
   function confirmRemoveAttachment(event, form) {

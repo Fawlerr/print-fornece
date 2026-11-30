@@ -102,6 +102,63 @@ class BusinessSettings(models.Model):
         help_text="Variáveis: {cliente}, {pedido}, {valor}, {parcelas}, {validade}, {link}. Sem emojis.",
     )
 
+    # B1 — Nota fiscal de serviço (NFS-e) pelo Emissor Nacional. Emissão só pelo botão (nada automático).
+    class FiscalEnvironment(models.TextChoices):
+        HOMOLOGATION = "homologacao", "Produção Restrita (testes, sem valor fiscal)"
+        PRODUCTION = "producao", "Produção (nota com valor fiscal)"
+
+    class SimplesNacional(models.TextChoices):
+        NOT_OPTING = "1", "Não optante"
+        MEI = "2", "MEI"
+        ME_EPP = "3", "ME/EPP (Simples Nacional)"
+
+    class SimplesRegime(models.TextChoices):
+        ALL_SN = "1", "Tributos federais e municipal pelo Simples Nacional"
+        FEDERAL_SN = "2", "Federais pelo SN; ISSQN pela NFS-e"
+        NONE_SN = "3", "Federais e ISSQN fora do SN"
+
+    fiscal_enabled = models.BooleanField(
+        "NFS-e ativa", default=False,
+        help_text="Mostra o botão \"Emitir NFS-e\" nos cards e no detalhe. Não emite nada sozinho.",
+    )
+    fiscal_environment = models.CharField(
+        "ambiente da NFS-e", max_length=12, choices=FiscalEnvironment.choices, default=FiscalEnvironment.HOMOLOGATION,
+    )
+    fiscal_cnpj = models.CharField("CNPJ do prestador (empresa)", max_length=18, blank=True, default="")
+    fiscal_municipal_registration = models.CharField("inscrição municipal (IM)", max_length=15, blank=True, default="",
+                                                     help_text="Deixe vazio se o município não exigir na DPS.")
+    fiscal_municipality_ibge = models.CharField("código IBGE do município", max_length=7, default="2408102",
+                                                help_text="Natal/RN = 2408102.")
+    fiscal_simples_nacional = models.CharField("opção pelo Simples Nacional", max_length=1, choices=SimplesNacional.choices, default=SimplesNacional.ME_EPP)
+    fiscal_simples_regime = models.CharField("regime de apuração no Simples", max_length=1, choices=SimplesRegime.choices, default=SimplesRegime.ALL_SN,
+                                             help_text="Usado só quando a empresa é ME/EPP do Simples Nacional.")
+    fiscal_special_regime = models.CharField("regime especial de tributação (regEspTrib)", max_length=1, default="0",
+                                             help_text="0 = nenhum. Confirme com o contador.")
+    fiscal_service_code = models.CharField("código de tributação nacional (cTribNac)", max_length=6, blank=True, default="",
+                                           help_text="6 dígitos (item + subitem + desdobro da LC 116). Ex.: 130501. Peça ao contador.")
+    fiscal_municipal_tax_code = models.CharField("código de tributação municipal (cTribMun)", max_length=3, blank=True, default="",
+                                                 help_text="Opcional, 3 dígitos, se o município usar.")
+    fiscal_nbs_code = models.CharField("código NBS", max_length=9, blank=True, default="", help_text="Opcional, 9 dígitos.")
+    fiscal_iss_rate = models.DecimalField("alíquota do ISS (%)", max_digits=5, decimal_places=2, null=True, blank=True,
+                                          help_text="Informe só se o contador mandar (no Simples ME/EPP costuma ser exigida).")
+    fiscal_iss_withheld = models.BooleanField("ISS retido pelo tomador", default=False)
+    fiscal_total_tax_sn_percent = models.DecimalField(
+        "percentual aproximado de tributos do Simples (%)", max_digits=5, decimal_places=2, null=True, blank=True,
+        help_text="Opcional (pTotTribSN). Vazio = \"não informado\".",
+    )
+    fiscal_ibscbs_enabled = models.BooleanField("informar grupo IBS/CBS (Reforma Tributária)", default=False,
+                                                help_text="Ligue quando o contador confirmar CST, classificação e indicador de operação.")
+    fiscal_ibscbs_cst = models.CharField("CST do IBS/CBS", max_length=3, blank=True, default="")
+    fiscal_ibscbs_class_code = models.CharField("cClassTrib do IBS/CBS", max_length=6, blank=True, default="")
+    fiscal_ibscbs_operation_code = models.CharField("indicador da operação (cIndOp)", max_length=6, blank=True, default="")
+    fiscal_dps_series = models.PositiveIntegerField("série da DPS", default=1, help_text="De 1 a 49999. Normalmente 1.")
+    fiscal_next_dps_number = models.PositiveBigIntegerField("próximo número da DPS", default=1)
+    fiscal_service_description_template = models.TextField(
+        "descrição do serviço na NFS-e",
+        default="Impressão DTF sob encomenda - Pedido #{pedido}",
+        help_text="Variáveis: {pedido}, {cliente}. Os itens do pedido são listados logo abaixo.",
+    )
+    fiscal_send_to_client = models.BooleanField("enviar a NFS-e ao cliente pelo WhatsApp quando autorizada", default=True)
     updated_at = models.DateTimeField("atualizado em", auto_now=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
@@ -144,3 +201,27 @@ class BusinessSettings(models.Model):
     def load(cls) -> "BusinessSettings":
         obj, _created = cls.objects.get_or_create(pk=1)
         return obj
+
+    # ----- B1: NFS-e -----
+    @property
+    def fiscal_cnpj_digits(self) -> str:
+        import re
+
+        return re.sub(r"\D", "", self.fiscal_cnpj or "")
+
+    @property
+    def fiscal_is_production(self) -> bool:
+        return self.fiscal_environment == self.FiscalEnvironment.PRODUCTION
+
+    def fiscal_missing_fields(self) -> list[str]:
+        """Dados fiscais obrigatórios ainda vazios (sem eles o botão de emitir mostra erro)."""
+        missing = []
+        if len(self.fiscal_cnpj_digits) != 14:
+            missing.append("CNPJ do prestador")
+        if len((self.fiscal_municipality_ibge or "").strip()) != 7:
+            missing.append("código IBGE do município")
+        if len((self.fiscal_service_code or "").strip()) != 6:
+            missing.append("código de tributação nacional (cTribNac)")
+        if self.fiscal_ibscbs_enabled and not (self.fiscal_ibscbs_cst and self.fiscal_ibscbs_class_code and self.fiscal_ibscbs_operation_code):
+            missing.append("dados do IBS/CBS")
+        return missing

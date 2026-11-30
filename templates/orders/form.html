@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load fiscal %}
 {% load static %}
 
 {% block title %}{% if object %}Editar pedido{% else %}Novo pedido{% endif %} | Print Fornece{% endblock %}
@@ -20,6 +21,13 @@
 
   <form class="card form-card order-form" method="post" enctype="multipart/form-data" novalidate style="margin: 0 auto 32px auto;">
     {% csrf_token %}
+    {% if object %}{% with nfse=object|nfse_latest %}{% if nfse and nfse.status == "autorizada" %}
+      <div class="nfse-alert nfse-alert--warn" role="alert">
+        <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
+        Este pedido já tem a {{ nfse.badge_label }} (R$ {{ nfse.amount|floatformat:2 }}). Alterar o valor ou os itens não altera a nota.
+        {% with edited=object|nfse_edited %}{% if edited %}<strong>O pedido já foi alterado depois da NFS-e (pedido R$ {{ edited.pedido|floatformat:2 }}).</strong>{% endif %}{% endwith %}
+      </div>
+    {% endif %}{% endwith %}{% endif %}
     {% if is_post_payment_locked %}
       <div style="background: var(--st-cancelado-bg); border: 2px solid var(--st-cancelado-fg); border-radius: 10px; padding: 16px 20px; margin-bottom: 20px;">
         <div style="display: flex; gap: 14px; align-items: flex-start;">

@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.business",
     "apps.whatsapp",
     "apps.integracoes",
+    "apps.fiscal",
 ]
 
 MIDDLEWARE = [
@@ -315,3 +316,10 @@ EVOLUTION_WEBHOOK_BASE_URL = os.getenv("EVOLUTION_WEBHOOK_BASE_URL", "").strip()
 WHATSAPP_MEDIA_ROOT = Path(os.getenv("WHATSAPP_MEDIA_ROOT", str(BASE_DIR / "private_media")))
 WHATSAPP_MAX_UPLOAD_MB = int(os.getenv("WHATSAPP_MAX_UPLOAD_MB", "16"))
 WHATSAPP_REVOGAR_ATE_HORAS = int(os.getenv("WHATSAPP_REVOGAR_ATE_HORAS", "48"))
+
+# B1 — NFS-e pelo Emissor Nacional (Sefin Nacional / ADN). O ambiente (Produção Restrita ou Produção)
+# fica em Configurações > Nota fiscal (NFS-e); o certificado A1 fica no cofre de chaves (criptografado).
+# FISCAL_PROVIDER: "nfse_nacional" (padrão) ou "fake" (desenvolvimento e testes; nunca fala com o governo).
+FISCAL_PROVIDER = os.getenv("FISCAL_PROVIDER", "nfse_nacional").strip().lower()
+FISCAL_MEDIA_ROOT = Path(os.getenv("FISCAL_MEDIA_ROOT", str(BASE_DIR / "private_media" / "fiscal")))
+FISCAL_HTTP_TIMEOUT = int(os.getenv("FISCAL_HTTP_TIMEOUT", "20"))

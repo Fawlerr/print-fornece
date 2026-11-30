@@ -29,6 +29,7 @@ urlpatterns = [
     path("backups/", include("apps.backups.urls")),
     path("chat/", include("apps.whatsapp.urls")),
     path("dev/chaves/", include("apps.integracoes.urls")),
+    path("fiscal/", include("apps.fiscal.urls")),
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]
 
