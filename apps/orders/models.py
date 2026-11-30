@@ -111,6 +111,22 @@ class Order(models.Model):
         related_name="whatsapp_notifications_sent",
         verbose_name="cliente avisado por",
     )
+    # B2 — aviso específico de "pronto para retirada" (o notified_whatsapp vale para qualquer aviso)
+    class ReadyChannel(models.TextChoices):
+        SYSTEM = "sistema", "WhatsApp do sistema"
+        MANUAL = "manual", "WhatsApp do aparelho"
+        NONE = "nenhum", "Só moveu"
+
+    ready_notified_at = models.DateTimeField("avisado de pronto em", null=True, blank=True)
+    ready_notified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ready_notifications_sent",
+        verbose_name="avisado de pronto por",
+    )
+    ready_notified_channel = models.CharField("canal do aviso de pronto", max_length=10, choices=ReadyChannel.choices, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -23,7 +23,15 @@ from apps.orders.services import require_order_access
 from apps.notifications.whatsapp import get_whatsapp_share_links
 from .capacity import get_daily_capacity_overview, evaluate_order_capacity
 
-from .services import cancel_order, cancellation_requires_pin, finish_order, move_order_stage, restore_order
+from .services import (
+    cancel_order,
+    cancellation_requires_pin,
+    finish_order,
+    mark_ready_notified_manually,
+    move_order_stage,
+    notify_order_ready,
+    restore_order,
+)
 
 
 FULL_KANBAN_STAGES = [
@@ -58,7 +66,7 @@ def kanban_stage_config(user) -> tuple[list[str], dict]:
 
 
 def kanban_cards_queryset():
-    return Order.objects.select_related("responsible", "notified_whatsapp_by").prefetch_related(
+    return Order.objects.select_related("responsible", "notified_whatsapp_by", "ready_notified_by").prefetch_related(
         Prefetch("attachments", queryset=OrderAttachment.objects.filter(removed_at__isnull=True)),
         Prefetch("items", queryset=OrderItem.objects.all()),
     ).annotate(
@@ -154,7 +162,7 @@ class OrderDetailView(LoginRequiredMixin, DetailView):
     context_object_name = "order"
 
     def get_queryset(self):
-        return Order.objects.select_related("responsible", "created_by", "cancelled_by").prefetch_related(
+        return Order.objects.select_related("responsible", "created_by", "cancelled_by", "ready_notified_by").prefetch_related(
             Prefetch("attachments", queryset=OrderAttachment.objects.filter(removed_at__isnull=True).select_related("created_by")),
             Prefetch("items", queryset=OrderItem.objects.all()),
             Prefetch("notes", queryset=OrderNote.objects.select_related("user")),
@@ -411,4 +419,75 @@ def mark_whatsapp_notified(request, pk: int):
     if request.headers.get("X-Requested-With") == "XMLHttpRequest" or (request.content_type or "").startswith("application/json"):
         return JsonResponse({"ok": True, "message": "Cliente marcado como avisado!"})
     messages.success(request, f"Cliente marcado como avisado no WhatsApp ({user_display}).")
+    return redirect("production:detail", pk=pk)
+
+
+@login_required
+@require_POST
+def notify_ready(request, pk: int):
+    """B2: "Avisar pedido pronto" — move para Pronto pra Retirada e avisa o cliente (form ou XHR)."""
+    from django.utils.html import format_html
+
+    as_json = _wants_json(request)
+    force = (request.POST.get("force") or "") in {"1", "true", "on"}
+    host = request.build_absolute_uri("/")[:-1]
+    try:
+        result = notify_order_ready(order_id=pk, actor=request.user, host=host, force=force, request=request)
+    except Order.DoesNotExist:
+        if as_json:
+            return JsonResponse({"ok": False, "message": "Pedido não encontrado."}, status=404)
+        messages.error(request, "Pedido não encontrado.")
+        return redirect("production:kanban")
+    except PermissionDenied:
+        if as_json:
+            return JsonResponse({"ok": False, "message": "Acesso negado."}, status=403)
+        messages.error(request, "Você não tem permissão para mover este pedido.")
+        return redirect("production:detail", pk=pk)
+    except ValidationError as exc:
+        if as_json:
+            return JsonResponse({"ok": False, "message": exc.messages[0]}, status=422)
+        messages.error(request, exc.messages[0])
+        return redirect("production:detail", pk=pk)
+
+    if as_json:
+        return JsonResponse({
+            "ok": True,
+            "stage": result.order.stage,
+            "moved": result.moved,
+            "sent": result.sent,
+            "skipped": result.skipped,
+            "fallback_url": "" if result.sent else result.fallback_url,
+            "manual_url": reverse("production:mark_ready_notified_manual", args=[pk]),
+            "message": result.message,
+            "errors": result.errors,
+        })
+    if result.sent:
+        messages.success(request, result.message)
+    elif result.skipped:
+        messages.info(request, result.message)
+    elif result.fallback_url:
+        messages.warning(request, format_html('{} <a href="{}" target="_blank" rel="noopener">Enviar pelo seu WhatsApp</a>', result.message, result.fallback_url))
+    else:
+        messages.warning(request, result.message)
+    return redirect("production:detail", pk=pk)
+
+
+@login_required
+@require_POST
+def mark_ready_notified_manual(request, pk: int):
+    """B2: registra que o aviso de pronto foi enviado pelo WhatsApp do aparelho."""
+    try:
+        mark_ready_notified_manually(order_id=pk, actor=request.user, request=request)
+    except Order.DoesNotExist:
+        return JsonResponse({"ok": False, "message": "Pedido não encontrado."}, status=404)
+    except PermissionDenied:
+        return JsonResponse({"ok": False, "message": "Acesso negado."}, status=403)
+    except ValidationError as exc:
+        if _wants_json(request):
+            return JsonResponse({"ok": False, "message": exc.messages[0]}, status=422)
+        messages.error(request, exc.messages[0])
+        return redirect("production:detail", pk=pk)
+    if _wants_json(request):
+        return JsonResponse({"ok": True, "message": "Aviso de pronto registrado."})
+    messages.success(request, "Aviso de pronto registrado.")
     return redirect("production:detail", pk=pk)

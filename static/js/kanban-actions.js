@@ -1,6 +1,7 @@
 /*
- * Ações rápidas nos cards do Kanban (B3).
- * - "Cancelar" em Novo / Aguardando pagamento: abre o modal só com o motivo.
+ * Ações rápidas nos cards do Kanban.
+ * - B3: "Cancelar" em Novo / Aguardando pagamento: abre o modal só com o motivo.
+ * - B2: "Avisar pronto" em Em Produção: move para Pronto e avisa o cliente no WhatsApp.
  * Usa delegação de eventos, então funciona também nos cards trocados pelo polling (A6).
  * Quem decide as regras é sempre o servidor; aqui só mostramos o resultado.
  */
@@ -112,5 +113,99 @@
     });
   }
 
-  window.PFKanbanActions = { postForm, refreshBoard, announce, csrfToken };
+  // ---------- Aviso flutuante (fica fora do card, que pode ser trocado pelo polling) ----------
+  const toast = ({ message, link, linkLabel, onConfirm, confirmLabel }) => {
+    document.querySelector(".kanban-toast")?.remove();
+    const box = document.createElement("div");
+    box.className = "kanban-toast";
+    box.setAttribute("role", "status");
+    const text = document.createElement("p");
+    text.textContent = message;
+    box.append(text);
+    const actions = document.createElement("div");
+    actions.className = "kanban-toast__actions";
+    if (link) {
+      const a = document.createElement("a");
+      a.className = "btn btn-primary";
+      a.href = link;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.innerHTML = '<i class="fa-brands fa-whatsapp" aria-hidden="true"></i> ';
+      a.append(linkLabel || "Enviar pelo seu WhatsApp");
+      a.addEventListener("click", () => {
+        if (onConfirm) setTimeout(() => {
+          text.textContent = "Conseguiu enviar a mensagem?";
+          a.remove();
+          const yes = document.createElement("button");
+          yes.type = "button";
+          yes.className = "btn btn-primary";
+          yes.textContent = confirmLabel || "Sim, enviei";
+          yes.addEventListener("click", async () => { yes.disabled = true; await onConfirm(); box.remove(); });
+          actions.prepend(yes);
+        }, 300);
+      });
+      actions.append(a);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn btn-secondary";
+    close.textContent = "Fechar";
+    close.addEventListener("click", () => box.remove());
+    actions.append(close);
+    box.append(actions);
+    document.body.append(box);
+    if (!link) setTimeout(() => box.remove(), 6000);
+    return box;
+  };
+
+  // ---------- B2: avisar pedido pronto ----------
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-kanban-notify-ready]");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const name = button.dataset.clientName || "o cliente";
+    const resend = button.dataset.resend === "1";
+    const notifiedAt = button.dataset.notifiedAt || "";
+    const question = resend
+      ? (notifiedAt ? `Este cliente já foi avisado em ${notifiedAt}. Avisar ${name} de novo?` : `Avisar ${name} que o pedido está pronto?`)
+      : `Mover para Pronto pra Retirada e avisar ${name} no WhatsApp?`;
+    if (!window.confirm(question)) return;
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.textContent = "Avisando…";
+    const body = new FormData();
+    if (resend) body.append("force", "1");
+    try {
+      const { ok, data } = await postForm(button.dataset.kanbanNotifyReady, body);
+      if (!ok) {
+        window.alert(data.message || "Não foi possível avisar o cliente.");
+        button.disabled = false;
+        button.innerHTML = original;
+        return;
+      }
+      announce(data.message || "");
+      if (data.sent || data.skipped) {
+        toast({ message: data.message });
+      } else if (data.fallback_url) {
+        toast({
+          message: data.message,
+          link: data.fallback_url,
+          onConfirm: async () => {
+            const result = await postForm(data.manual_url, new FormData());
+            if (result.ok) refreshBoard();
+          },
+        });
+      } else {
+        toast({ message: data.message || "Movido para Pronto pra Retirada." });
+      }
+      refreshBoard();
+    } catch (_e) {
+      window.alert("Sem conexão. Tente de novo.");
+      button.disabled = false;
+      button.innerHTML = original;
+    }
+  });
+
+  window.PFKanbanActions = { postForm, refreshBoard, announce, csrfToken, toast };
 })();

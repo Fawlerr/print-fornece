@@ -483,6 +483,32 @@
             </button>
           </div>
 
+          {% if order.stage == "em_producao" or order.stage == "pronto_retirada" %}
+            <!-- B2: botão principal: move para Pronto pra Retirada (se ainda em produção) e avisa o cliente -->
+            <form method="post" action="{% url 'production:notify_ready' pk=order.pk %}" style="margin: 0;">
+              {% csrf_token %}
+              {% if order.stage == "pronto_retirada" %}<input type="hidden" name="force" value="1">{% endif %}
+              <button type="submit" class="btn btn-primary" style="width: 100%; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;"
+                data-confirm="{% if order.stage == 'em_producao' %}Mover para Pronto pra Retirada e avisar {{ order.client_name }} no WhatsApp?{% elif order.ready_notified_at %}Este cliente já foi avisado em {{ order.ready_notified_at|date:'d/m H:i' }}. Avisar de novo?{% else %}Avisar {{ order.client_name }} que o pedido está pronto?{% endif %}">
+                <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                {% if order.stage == "em_producao" %}Avisar pedido pronto{% else %}Avisar pedido pronto de novo{% endif %}
+              </button>
+            </form>
+            {% if order.stage == "pronto_retirada" %}
+              <p style="margin: 0; font-size: 0.82rem;" role="note">
+                {% if order.ready_notified_at %}
+                  <i class="fa-solid fa-check" aria-hidden="true"></i> Cliente avisado de pronto em {{ order.ready_notified_at|date:"d/m H:i" }}{% if order.ready_notified_by %} por {{ order.ready_notified_by.name|default:order.ready_notified_by.email }}{% endif %} ({{ order.get_ready_notified_channel_display }}).
+                {% else %}
+                  <i class="fa-solid fa-bell-slash" aria-hidden="true"></i> O cliente ainda não foi avisado de que o pedido está pronto.
+                  <form method="post" action="{% url 'production:mark_ready_notified_manual' pk=order.pk %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary btn-small">Já avisei pelo meu WhatsApp</button>
+                  </form>
+                {% endif %}
+              </p>
+            {% endif %}
+          {% endif %}
+
           <!-- 2. Pronto para Retirada -->
           <div style="display: flex; gap: 6px; align-items: center;">
             <a href="{{ whatsapp_links.ready_url }}" target="_blank" class="btn btn-secondary" style="flex: 1; height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.88rem; border-color: var(--st-novo-fg); color: var(--st-novo-fg);">

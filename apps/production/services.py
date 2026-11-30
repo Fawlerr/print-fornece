@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -252,3 +253,140 @@ def restore_order(*, order_id: int, actor, request=None) -> Order:
     record_audit(actor, "restauracao", "pedido", order.pk, before={"etapa": Order.Stage.CANCELLED}, after={"etapa": Order.Stage.NEW}, request=request)
     return order
 
+
+
+# ---------------------------------------------------------------------------
+# B2 — "Avisar pedido pronto": move para Pronto pra Retirada e avisa o cliente
+# ---------------------------------------------------------------------------
+
+READY_RESEND_WINDOW = timedelta(minutes=2)
+READY_ONLY_FROM_PRODUCTION = "O aviso de pronto só pode ser usado em pedidos Em Produção."
+READY_RECENTLY_NOTIFIED = "Este cliente já foi avisado há instantes."
+
+
+@dataclass
+class ReadyResult:
+    order: Order
+    moved: bool = False
+    sent: bool = False
+    skipped: bool = False
+    fallback_url: str = ""
+    message: str = ""
+    errors: list[str] = field(default_factory=list)
+
+
+def _actor_name(actor) -> str:
+    return getattr(actor, "name", "") or getattr(actor, "email", "")
+
+
+def notify_order_ready(*, order_id: int, actor, host: str = "", send_message: bool = True, force: bool = False, request=None) -> ReadyResult:
+    """B2: um clique move o pedido de Em Produção para Pronto pra Retirada e avisa o cliente.
+
+    - Em Produção: move (reaproveita ``move_order_stage``: permissões, histórico, baixa de estoque).
+    - Já em Pronto: não move de novo, só reenvia o aviso ("Avisar de novo").
+    - Dois cliques / dois usuários: o pedido é travado e o aviso é "reservado" antes do envio;
+      um segundo pedido nos próximos ``READY_RESEND_WINDOW`` não reenvia (a menos que ``force``).
+    - Falha do WhatsApp nunca desfaz a mudança de etapa: devolve o link wa.me para enviar pelo aparelho.
+    """
+    from apps.notifications.whatsapp import get_whatsapp_share_links
+
+    moved = False
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order_id)
+        require_order_access(actor, order)
+        if order.stage == Order.Stage.PRODUCTION:
+            move_order_stage(order_id=order.pk, new_stage=Order.Stage.READY, actor=actor, request=request)
+            moved = True
+        elif order.stage != Order.Stage.READY:
+            raise ValidationError(READY_ONLY_FROM_PRODUCTION)
+        order.refresh_from_db()
+        recent = order.ready_notified_at and order.ready_notified_at >= timezone.now() - READY_RESEND_WINDOW
+        if not moved and recent and not force:
+            return ReadyResult(order=order, skipped=True, message=READY_RECENTLY_NOTIFIED)
+        previous = (order.ready_notified_at, order.ready_notified_by_id, order.ready_notified_channel)
+        if send_message:
+            # Reserva o aviso com o pedido travado: outro clique simultâneo cai no "recent".
+            order.ready_notified_at = timezone.now()
+            order.ready_notified_by = actor
+            order.ready_notified_channel = Order.ReadyChannel.SYSTEM
+            order.save(update_fields=["ready_notified_at", "ready_notified_by", "ready_notified_channel", "updated_at"])
+
+    links = get_whatsapp_share_links(order, host=host)
+    fallback_url = links.get("ready_url", "") if links.get("ready_url", "#") != "#" else ""
+    result = ReadyResult(order=order, moved=moved, fallback_url=fallback_url)
+    if not send_message:
+        result.message = "Pedido movido para Pronto pra Retirada."
+        return result
+
+    if not links.get("phone"):
+        _release_ready_claim(order, previous)
+        result.errors.append("Pedido sem WhatsApp válido; avise o cliente por outro meio.")
+        result.message = "Movido para Pronto. " + result.errors[0] if moved else result.errors[0]
+        return result
+
+    error = ""
+    try:
+        from apps.whatsapp import services as chat
+        from apps.whatsapp.models import Mensagem
+
+        msg = chat.enviar_mensagem_do_pedido(order, links["ready_message"], usuario=actor, descricao="Aviso de pronto para retirada")
+        if msg.status == Mensagem.Status.FALHOU:
+            error = msg.erro or "O WhatsApp não aceitou a mensagem."
+    except Exception as exc:  # noqa: BLE001 — ChatErro ou falha do provedor: cai no envio pelo aparelho
+        error = str(exc) or "O WhatsApp do sistema não está disponível."
+
+    if error:
+        _release_ready_claim(order, previous)
+        result.errors.append(error)
+        prefix = "Movido para Pronto. " if moved else ""
+        result.message = f"{prefix}O WhatsApp do sistema não enviou: envie pelo seu WhatsApp."
+        return result
+
+    now = timezone.now()
+    Order.objects.filter(pk=order.pk).update(
+        notified_whatsapp=True, notified_whatsapp_at=now, notified_whatsapp_by=actor, updated_at=now,
+    )
+    order.refresh_from_db()
+    OrderHistory.objects.create(
+        order=order, user=actor, action="aviso_pronto",
+        description=f"Cliente avisado que o pedido está pronto, por {_actor_name(actor)} (WhatsApp do sistema).",
+    )
+    record_audit(actor, "aviso_pronto", "pedido", order.pk, after={"canal": "sistema", "moveu": moved}, request=request)
+    result.order = order
+    result.sent = True
+    result.message = "Pedido em Pronto pra Retirada e cliente avisado." if moved else "Cliente avisado de novo."
+    return result
+
+
+def _release_ready_claim(order: Order, previous: tuple) -> None:
+    at, by_id, channel = previous
+    Order.objects.filter(pk=order.pk).update(
+        ready_notified_at=at, ready_notified_by_id=by_id, ready_notified_channel=channel, updated_at=timezone.now(),
+    )
+    order.refresh_from_db()
+
+
+def mark_ready_notified_manually(*, order_id: int, actor, request=None) -> Order:
+    """B2: a pessoa enviou o aviso de pronto pelo WhatsApp do aparelho (wa.me)."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order_id)
+        require_order_access(actor, order)
+        if order.stage not in {Order.Stage.READY, Order.Stage.DELIVERED}:
+            raise ValidationError("Só pedidos prontos podem ser marcados como avisados de pronto.")
+        now = timezone.now()
+        order.ready_notified_at = now
+        order.ready_notified_by = actor
+        order.ready_notified_channel = Order.ReadyChannel.MANUAL
+        order.notified_whatsapp = True
+        order.notified_whatsapp_at = now
+        order.notified_whatsapp_by = actor
+        order.save(update_fields=[
+            "ready_notified_at", "ready_notified_by", "ready_notified_channel",
+            "notified_whatsapp", "notified_whatsapp_at", "notified_whatsapp_by", "updated_at",
+        ])
+        OrderHistory.objects.create(
+            order=order, user=actor, action="aviso_pronto",
+            description=f"Cliente avisado que o pedido está pronto, por {_actor_name(actor)} (WhatsApp do aparelho).",
+        )
+        record_audit(actor, "aviso_pronto", "pedido", order.pk, after={"canal": "manual"}, request=request)
+    return order

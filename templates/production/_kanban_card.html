@@ -118,7 +118,21 @@
       </form>
     {% endif %}
 
-    {% if order.notified_whatsapp %}
+    {% if order.stage == "pronto_retirada" %}
+      <!-- B2: selo só do aviso de pronto (não confunde com o aviso do orçamento) -->
+      {% if order.ready_notified_at %}
+        <span class="badge badge-ready-notified" title="Avisado de pronto{% if order.ready_notified_by %} por {{ order.ready_notified_by.name|default:order.ready_notified_by.email }}{% endif %} em {{ order.ready_notified_at|date:'d/m H:i' }} ({{ order.get_ready_notified_channel_display }})">
+          <i class="fa-solid fa-check" aria-hidden="true"></i> Cliente avisado {{ order.ready_notified_at|date:"H:i" }}
+        </span>
+      {% else %}
+        <span class="badge badge-ready-not-notified" title="O cliente ainda não foi avisado de que o pedido está pronto">
+          <i class="fa-solid fa-bell-slash" aria-hidden="true"></i> Não avisado
+        </span>
+      {% endif %}
+      <button type="button" class="kanban-card-action" data-kanban-notify-ready="{% url 'production:notify_ready' pk=order.pk %}" data-client-name="{{ order.client_name }}" data-resend="1" data-notified-at="{{ order.ready_notified_at|date:'d/m H:i' }}" title="Avisar {{ order.client_name }} de novo" aria-label="Avisar de novo: pedido {{ order.number }}">
+        <i class="fa-solid fa-bell" aria-hidden="true"></i> {% if order.ready_notified_at %}Avisar de novo{% else %}Avisar{% endif %}
+      </button>
+    {% elif order.notified_whatsapp %}
       <span class="badge badge-avisado" title="Avisado no WhatsApp{% if order.notified_whatsapp_by %} por {{ order.notified_whatsapp_by.name|default:order.notified_whatsapp_by.email }}{% endif %}{% if order.notified_whatsapp_at %} em {{ order.notified_whatsapp_at|date:'d/m H:i' }}{% endif %}" style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand-text); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); font-weight: 700; display: inline-flex; align-items: center; gap: 3px;">
         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Avisado
       </span>
@@ -174,6 +188,13 @@
       </button>
     {% else %}
       <span class="kanban-stage-spacer" aria-hidden="true"></span>
+    {% endif %}
+
+    {% if order.stage == "em_producao" %}
+      <!-- B2: um clique move para Pronto pra Retirada e avisa o cliente no WhatsApp -->
+      <button type="button" class="kanban-notify-ready-btn" data-kanban-notify-ready="{% url 'production:notify_ready' pk=order.pk %}" data-client-name="{{ order.client_name }}" title="Mover para Pronto pra Retirada e avisar {{ order.client_name }} no WhatsApp" aria-label="Avisar pronto: pedido {{ order.number }}">
+        <i class="fa-solid fa-bell" aria-hidden="true"></i> Avisar pronto
+      </button>
     {% endif %}
 
     {% if next_stage %}
