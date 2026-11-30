@@ -22,6 +22,8 @@ urlpatterns = [
     path("tintas/", views.InkConsumptionReportView.as_view()),
     path("team-ranking/", views.TeamRankingReportView.as_view(), name="team_ranking"),
     path("equipe/", views.TeamRankingReportView.as_view()),
+    path("team-ranking/staff/", views.StaffTeamRankingView.as_view(), name="staff_ranking"),
+    path("equipe/ranking/", views.StaffTeamRankingView.as_view()),
     path("operator-meters/", views.OperatorMetersRankingView.as_view(), name="operator_meters"),
     path("metros-operador/", views.OperatorMetersRankingView.as_view()),
     path("customers-ranking/", views.CustomerRankingReportView.as_view(), name="customers_ranking"),

@@ -690,51 +690,161 @@ class MaterialReportView(LoginRequiredMixin, AdministratorRequiredMixin, PeriodR
         }
 
 
+TEAM_RANKING_SORTS = ("quantidade", "volume")
+
+
+def team_ranking_rows(period) -> list[dict]:
+    """B4: pedidos por funcionário no período (crédito = responsável, senão quem cadastrou — P4.2).
+
+    Contagens agregadas no banco; só os metros (pedidos prontos/entregues) são calculados em Python.
+    """
+    from django.db.models import Count, F
+    from django.db.models.functions import Coalesce
+
+    zero = Decimal("0.00")
+    base = orders_created_in(period).annotate(credit_id=Coalesce(F("responsible_id"), F("created_by_id")))
+    rows: dict[int, dict] = {}
+
+    def row_for(user_id: int) -> dict:
+        return rows.setdefault(user_id, {
+            "user_id": user_id, "total_sales": zero, "total_paid": zero, "orders_count": 0,
+            "completed_orders": 0, "delivered_count": 0, "cancelled_count": 0, "total_meters": zero,
+        })
+
+    for item in base.exclude(stage=Order.Stage.CANCELLED).values("credit_id").annotate(
+        n=Count("pk"), sales=Sum("total_amount"), paid=Sum("paid_amount"),
+    ):
+        if item["credit_id"] is None:
+            continue
+        row = row_for(item["credit_id"])
+        row["orders_count"] = item["n"]
+        row["total_sales"] = item["sales"] or zero
+        row["total_paid"] = item["paid"] or zero
+    for item in base.filter(stage=Order.Stage.CANCELLED).values("credit_id").annotate(n=Count("pk")):
+        if item["credit_id"] is not None:
+            row_for(item["credit_id"])["cancelled_count"] = item["n"]
+    delivered = Order.objects.filter(
+        stage=Order.Stage.DELIVERED, finished_at__gte=period.start_at, finished_at__lt=period.end_at,
+    ).annotate(credit_id=Coalesce(F("responsible_id"), F("created_by_id")))
+    for item in delivered.values("credit_id").annotate(n=Count("pk")):
+        if item["credit_id"] is not None:
+            row_for(item["credit_id"])["delivered_count"] = item["n"]
+    completed = base.filter(stage__in=[Order.Stage.READY, Order.Stage.DELIVERED]).prefetch_related("items")
+    from apps.orders.metrics import order_meters
+
+    for order in completed:
+        row = row_for(order.credit_id)
+        row["completed_orders"] += 1
+        row["total_meters"] += order_meters(order)
+
+    users = {u.pk: u for u in User.objects.filter(pk__in=rows.keys())}
+    result = []
+    for user_id, row in rows.items():
+        user = users.get(user_id)
+        if not user:
+            continue
+        row["user"] = user
+        row["name"] = user.name or user.email
+        row["role_display"] = user.get_role_display()
+        result.append(row)
+    return result
+
+
 class TeamRankingReportView(LoginRequiredMixin, AdministratorRequiredMixin, PeriodReportMixin, TemplateView):
     template_name = "reports/team_ranking.html"
-    report_title = "Ranking de vendas da equipe"
+    report_title = "Ranking da equipe"
     report_slug = "ranking-equipe"
+    preserved_params = ("order_by",)
 
     def build(self, period):
-        orders = orders_created_in(period).exclude(stage=Order.Stage.CANCELLED).select_related("responsible", "created_by").prefetch_related("items")
-        users_map: dict[int, dict] = {}
-        for order in orders:
-            user = order.responsible or order.created_by
-            if not user:
-                continue
-            row = users_map.setdefault(user.pk, {
-                "user": user, "user_id": user.pk, "name": user.name or user.email,
-                "role_display": getattr(user, "get_role_display", lambda: user.role)(),
-                "total_sales": Decimal("0.00"), "total_paid": Decimal("0.00"), "orders_count": 0,
-                "completed_orders": 0, "total_meters": Decimal("0.00"),
-            })
-            row["total_sales"] += order.total_amount
-            row["total_paid"] += order.paid_amount or Decimal("0.00")
-            row["orders_count"] += 1
-            if order.stage in {Order.Stage.READY, Order.Stage.DELIVERED}:
-                row["completed_orders"] += 1
-                row["total_meters"] += order.total_meters
-
-        team_rows = sorted(users_map.values(), key=lambda x: x["total_sales"], reverse=True)
+        order_by = (self.request.GET.get("order_by") or "quantidade").strip().lower()
+        if order_by not in TEAM_RANKING_SORTS:
+            order_by = "quantidade"  # P4.1: quantidade de pedidos por padrão
+        rows = team_ranking_rows(period)
+        if order_by == "volume":
+            team_rows = sorted(rows, key=lambda x: (x["total_sales"], x["orders_count"]), reverse=True)
+        else:
+            team_rows = sorted(rows, key=lambda x: (x["orders_count"], x["total_sales"]), reverse=True)
         grand_sales = sum((r["total_sales"] for r in team_rows), Decimal("0.00"))
         grand_orders = sum(r["orders_count"] for r in team_rows)
+        grand_delivered = sum(r["delivered_count"] for r in team_rows)
+        grand_cancelled = sum(r["cancelled_count"] for r in team_rows)
+        best = team_rows[0]["orders_count" if order_by == "quantidade" else "total_sales"] if team_rows else 0
         for idx, r in enumerate(team_rows, start=1):
             r["rank"] = idx
             r["avg_ticket"] = (r["total_sales"] / Decimal(r["orders_count"])) if r["orders_count"] else Decimal("0.00")
             r["share_percentage"] = (float(r["total_sales"] / grand_sales) * 100) if grand_sales > 0 else 0.0
+            value = r["orders_count"] if order_by == "quantidade" else r["total_sales"]
+            r["bar"] = float(Decimal(value) / Decimal(best) * 100) if best else 0.0
         return {
             "team_rows": team_rows,
+            "order_by": order_by,
             "grand_sales": grand_sales,
             "grand_orders": grand_orders,
+            "grand_delivered": grand_delivered,
+            "grand_cancelled": grand_cancelled,
             "summary": [
-                SummaryMetric("Volume de vendas", grand_sales),
                 SummaryMetric("Pedidos", grand_orders, "number"),
+                SummaryMetric("Volume de vendas", grand_sales),
+                SummaryMetric("Entregues no período", grand_delivered, "number"),
+                SummaryMetric("Cancelados", grand_cancelled, "number"),
             ],
             "export_sections": [ExportSection(
-                headers=["Posição", "Atendente / Vendedor", "Volume de Vendas (R$)", "Qtd. Pedidos", "Ticket Médio (R$)", "Metros Produzidos (m)", "Participação (%)"],
-                rows=[[f"{r['rank']}º", r["name"], r["total_sales"], r["orders_count"], r["avg_ticket"], r["total_meters"], f"{r['share_percentage']:.1f}%".replace(".", ",")] for r in team_rows],
-                totals=["TOTAL GERAL", "", grand_sales, grand_orders, "", "", "100%"],
+                headers=[
+                    "Posição", "Funcionário (responsável)", "Pedidos criados", "Entregues no período", "Cancelados",
+                    "Volume de Vendas (R$)", "Ticket Médio (R$)", "Metros Produzidos (m)", "Participação (%)",
+                ],
+                rows=[[
+                    f"{r['rank']}º", r["name"], r["orders_count"], r["delivered_count"], r["cancelled_count"],
+                    r["total_sales"], r["avg_ticket"], r["total_meters"], f"{r['share_percentage']:.1f}%".replace(".", ","),
+                ] for r in team_rows],
+                totals=["TOTAL GERAL", "", grand_orders, grand_delivered, grand_cancelled, grand_sales, "", "", "100%"],
             )],
+        }
+
+
+class StaffTeamRankingView(LoginRequiredMixin, PeriodReportMixin, TemplateView):
+    """B4/P4.3: ranking para toda a equipe — só posição, nome, quantidade de pedidos e metros.
+
+    Nunca mostra valores em R$, ticket médio ou participação, e não exporta.
+    """
+
+    template_name = "reports/staff_ranking.html"
+    report_title = "Ranking da equipe"
+    report_slug = "ranking-equipe-funcionarios"
+
+    def get(self, request, *args, **kwargs):
+        if (request.GET.get("export") or "").strip():
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied("Exportação disponível só para administradores.")
+        return super().get(request, *args, **kwargs)
+
+    def build(self, period):
+        rows = sorted(team_ranking_rows(period), key=lambda r: (r["orders_count"], r["delivered_count"]), reverse=True)
+        meters = {r["user_id"]: r for r in operator_meters_ranking(period)["ranking"]}
+        best = rows[0]["orders_count"] if rows else 0
+        safe_rows = []
+        for idx, r in enumerate(rows, start=1):
+            m = meters.get(r["user_id"], {})
+            safe_rows.append({
+                "rank": idx, "name": r["name"], "user_id": r["user_id"], "orders_count": r["orders_count"],
+                "delivered_count": r["delivered_count"],
+                "bar": (r["orders_count"] / best * 100) if best else 0.0,
+                "meters_pronto": m.get("pronto", Decimal("0.00")), "meters_producao": m.get("producao", Decimal("0.00")),
+            })
+        # Operadores que moveram metros mas não são responsáveis por pedidos também aparecem nos metros.
+        meter_rows = sorted(
+            ({"name": m["name"], "user_id": m["user_id"], "pronto": m["pronto"], "producao": m["producao"], "pre": m["pre"]} for m in meters.values()),
+            key=lambda m: (m["pronto"], m["producao"]), reverse=True,
+        )
+        for idx, m in enumerate(meter_rows, start=1):
+            m["rank"] = idx
+        return {
+            "team_rows": safe_rows,
+            "meter_rows": meter_rows,
+            "summary": [SummaryMetric("Pedidos", sum(r["orders_count"] for r in safe_rows), "number")],
+            "export_sections": [],
         }
 
 

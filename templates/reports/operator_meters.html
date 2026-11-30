@@ -15,7 +15,6 @@
   </div>
 
   {% include "reports/_period_filter.html" with extra_filters_template="reports/_filters_operator_meters.html" %}
-  {% include "reports/_period_compare.html" %}
 
   <div class="grid stats-grid ranking-stats">
     <div class="stat-card"><small>Enviados p/ Pré-Impressão</small><strong>{{ totals.pre|floatformat:2 }} m</strong></div>
