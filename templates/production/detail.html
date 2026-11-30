@@ -156,7 +156,7 @@
           </form>
         {% endif %}
         {% if order.stage != "cancelado" and order.stage != "entregue" and order.stage != "finalizado" %}
-          {% if cancellation_pin_configured %}
+          {% if cancellation_pin_configured or not cancellation_requires_pin %}
             <button class="btn btn-danger" type="button" data-open-cancel-dialog style="height: 40px; display: inline-flex; align-items: center; gap: 6px;">
               <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar pedido
             </button>
@@ -678,26 +678,11 @@
     </section>
   </div>
 
-  {% if cancellation_pin_configured and order.stage != "cancelado" and order.stage != "entregue" %}
-    <dialog id="cancel-order-dialog" class="pf-dialog" aria-labelledby="cancel-order-title">
-      <form method="post" action="{% url 'production:cancel' pk=order.pk %}" autocomplete="off">
-        {% csrf_token %}
-        <h2 id="cancel-order-title">Cancelar pedido {{ order.number }}</h2>
-        <p>O pedido não é apagado: ele vai para "Cancelado" e fica no histórico. Somente um administrador pode restaurá-lo.</p>
-        <label for="cancel-reason">Motivo do cancelamento <span aria-hidden="true">*</span>
-          <textarea id="cancel-reason" name="cancellation_reason" rows="3" required minlength="5" maxlength="500" placeholder="Ex.: cliente desistiu do pedido"></textarea>
-        </label>
-        <label for="cancel-pin">Senha de cancelamento (gerente) <span aria-hidden="true">*</span></label>
-        <div class="pin-field">
-          <input id="cancel-pin" name="cancellation_pin" type="password" inputmode="numeric" autocomplete="off" required maxlength="32">
-          <button type="button" class="btn btn-secondary" data-toggle-pin aria-pressed="false" aria-controls="cancel-pin">Mostrar</button>
-        </div>
-        <div class="pf-dialog__actions">
-          <button type="button" class="btn btn-secondary" data-close-cancel-dialog>Voltar</button>
-          <button type="submit" class="btn btn-danger">Confirmar cancelamento</button>
-        </div>
-      </form>
-    </dialog>
+  {% if order.stage != "cancelado" and order.stage != "entregue" and order.stage != "finalizado" %}
+    {% if cancellation_pin_configured or not cancellation_requires_pin %}
+      {% url 'production:cancel' pk=order.pk as cancel_url %}
+      {% include "production/_cancel_dialog.html" with dialog_id="cancel-order-dialog" action_url=cancel_url order_number=order.number requires_pin=cancellation_requires_pin %}
+    {% endif %}
   {% endif %}
 {% endblock %}
 
@@ -1012,25 +997,28 @@
     trocoDisplay.innerText = 'R$ ' + troco.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  // A5 — modal de cancelamento com senha de gerente e motivo obrigatório.
+  // A5/B3 — modal de cancelamento: motivo sempre; senha de gerente só quando o backend exigir.
   (() => {
     const dialog = document.getElementById("cancel-order-dialog");
     const opener = document.querySelector("[data-open-cancel-dialog]");
     if (!dialog || !opener) return;
-    const pin = dialog.querySelector("#cancel-pin");
-    const reason = dialog.querySelector("#cancel-reason");
+    const pin = dialog.querySelector("[data-cancel-pin]");
+    const reason = dialog.querySelector("[data-cancel-reason]");
     const toggle = dialog.querySelector("[data-toggle-pin]");
     opener.addEventListener("click", () => {
       if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", "");
       reason.focus();
     });
+    if (location.hash === "#cancelar") opener.click();
     dialog.querySelectorAll("[data-close-cancel-dialog]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
-    toggle.addEventListener("click", () => {
-      const show = pin.type === "password";
-      pin.type = show ? "text" : "password";
-      toggle.setAttribute("aria-pressed", show ? "true" : "false");
-      toggle.textContent = show ? "Ocultar" : "Mostrar";
-    });
+    if (toggle && pin) {
+      toggle.addEventListener("click", () => {
+        const show = pin.type === "password";
+        pin.type = show ? "text" : "password";
+        toggle.setAttribute("aria-pressed", show ? "true" : "false");
+        toggle.textContent = show ? "Ocultar" : "Mostrar";
+      });
+    }
     dialog.querySelector("form").addEventListener("submit", (event) => {
       if (reason.value.trim().length < 5) { event.preventDefault(); reason.setCustomValidity("Informe o motivo (pelo menos 5 caracteres)."); reason.reportValidity(); return; }
       reason.setCustomValidity("");

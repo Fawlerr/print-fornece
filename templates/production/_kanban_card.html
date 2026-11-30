@@ -124,6 +124,19 @@
       </span>
     {% endif %}
 
+    {% if order.stage == "novo" or order.stage == "aguardando_pagamento" %}
+      {% if order.paid_amount > 0 %}
+        <!-- B3: já entrou dinheiro: o cancelamento pede a senha de gerente no detalhe -->
+        <a class="kanban-card-action kanban-card-action--danger" href="{% url 'production:detail' pk=order.pk %}#cancelar" title="Cancelar pedido #{{ order.number }} (pede a senha de gerente)" aria-label="Cancelar pedido {{ order.number }}">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar
+        </a>
+      {% else %}
+        <button type="button" class="kanban-card-action kanban-card-action--danger" data-kanban-cancel="{% url 'production:cancel' pk=order.pk %}" data-order-number="{{ order.number }}" title="Cancelar pedido #{{ order.number }}" aria-label="Cancelar pedido {{ order.number }}">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar
+        </button>
+      {% endif %}
+    {% endif %}
+
     {% if chat_disponivel and order.client_whatsapp %}
       <a class="kanban-card-action" href="{% url 'whatsapp:abrir_pedido' order_id=order.pk %}" title="Abrir conversa com {{ order.client_name }}" aria-label="Abrir conversa do pedido {{ order.number }}" onclick="event.stopPropagation();">
         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Conversa

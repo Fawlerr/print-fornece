@@ -950,3 +950,11 @@ label.required {
 @media (prefers-reduced-motion: reduce) { .order-card.is-live-updated { animation: none; } }
 .pf-dialog label { display: block; }
 .pf-dialog label textarea { display: block; margin-top: 6px; }
+
+/* ===== B3 — Cancelamento livre e atalho no card ===== */
+.kanban-card-action--danger { color: var(--st-cancelado-fg); border-color: color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); background: var(--st-cancelado-bg); cursor: pointer; }
+.kanban-card-action--danger:hover { background: var(--st-cancelado-bg); filter: brightness(0.97); }
+button.kanban-card-action { font-family: inherit; }
+.cancel-free-note { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line-strong); }
+.cancel-dialog-error { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); font-weight: 600; }
+.cancel-dialog-error a { color: inherit; text-decoration: underline; }

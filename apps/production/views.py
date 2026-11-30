@@ -23,7 +23,7 @@ from apps.orders.services import require_order_access
 from apps.notifications.whatsapp import get_whatsapp_share_links
 from .capacity import get_daily_capacity_overview, evaluate_order_capacity
 
-from .services import cancel_order, finish_order, move_order_stage, restore_order
+from .services import cancel_order, cancellation_requires_pin, finish_order, move_order_stage, restore_order
 
 
 FULL_KANBAN_STAGES = [
@@ -191,6 +191,8 @@ class OrderDetailView(LoginRequiredMixin, DetailView):
         context["capacity_warnings"] = evaluate_order_capacity(order=order)
         from apps.business.models import BusinessSettings
         context["cancellation_pin_configured"] = BusinessSettings.load().has_cancellation_pin
+        # B3: só para exibir o modal certo; o backend decide de novo ao cancelar.
+        context["cancellation_requires_pin"] = cancellation_requires_pin(order)
         from apps.payments import links as payment_links
         from apps.payments.models import LinkPagamento
 
@@ -339,20 +341,39 @@ def finalize(request, pk: int):
     return _order_action(request, pk, finish_order, "Pedido finalizado com sucesso.")
 
 
+def _wants_json(request) -> bool:
+    return request.headers.get("X-Requested-With") == "XMLHttpRequest" or (request.content_type or "").startswith("application/json")
+
+
 @login_required
 @require_POST
 def cancel(request, pk: int):
     reason = (request.POST.get("cancellation_reason") or request.POST.get("reason", "")).strip()
     pin = request.POST.get("cancellation_pin", "")
+    as_json = _wants_json(request)
     try:
-        cancel_order(order_id=pk, actor=request.user, reason=reason, pin=pin, request=request)
-        messages.success(request, "Pedido cancelado com sucesso.")
+        order = cancel_order(order_id=pk, actor=request.user, reason=reason, pin=pin, request=request)
     except Order.DoesNotExist:
+        if as_json:
+            return JsonResponse({"ok": False, "message": "Pedido não encontrado."}, status=404)
         messages.error(request, "Pedido não encontrado.")
+        return redirect("production:detail", pk=pk)
     except PermissionDenied:
+        if as_json:
+            return JsonResponse({"ok": False, "message": "Você não tem permissão para cancelar este pedido."}, status=403)
         messages.error(request, "Você não tem permissão para cancelar este pedido.")
+        return redirect("production:detail", pk=pk)
     except ValidationError as exc:
+        if as_json:
+            return JsonResponse({"ok": False, "message": exc.messages[0], "detail_url": reverse("production:detail", args=[pk])}, status=422)
         messages.error(request, exc.messages[0])
+        return redirect("production:detail", pk=pk)
+    warnings = list(getattr(order, "_cancel_warnings", []) or [])
+    if as_json:
+        return JsonResponse({"ok": True, "stage": order.stage, "message": "Pedido cancelado.", "warnings": warnings})
+    messages.success(request, "Pedido cancelado com sucesso.")
+    for warning in warnings:
+        messages.warning(request, warning)
     return redirect("production:detail", pk=pk)
 
 

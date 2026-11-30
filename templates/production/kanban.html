@@ -96,10 +96,12 @@
       </section>
     {% endfor %}
   </div>
+  {% include "production/_cancel_dialog.html" with dialog_id="kanban-cancel-dialog" action_url="" order_number="" requires_pin=False %}
 {% endblock %}
 
 {% block extra_scripts %}
   {% load static %}
   <script src="{% static 'js/kanban-live.js' %}" defer></script>
   <script src="{% static 'js/kanban-mobile.js' %}" defer></script>
+  <script src="{% static 'js/kanban-actions.js' %}" defer></script>
 {% endblock %}
