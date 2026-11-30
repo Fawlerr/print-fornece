@@ -279,7 +279,7 @@ def _apply(document_id: int, result: ProviderResult, actor=None) -> FiscalDocume
             doc.status = ST.ERROR
             doc.error_message = result.message
             doc.next_attempt_at = None  # sem nova tentativa automática até alguém configurar
-            after_commit.append(lambda: _notify_admins_once(NOT_CONFIGURED_NOTICE, result.message, "/dev/chaves/"))
+            after_commit.append(lambda: _notify_admins_once(NOT_CONFIGURED_NOTICE, result.message, "/configuracoes/#nota_fiscal"))
         elif result.status in (ERROR, NOT_FOUND, PROCESSING):
             if was_cancel_pending:
                 doc.next_attempt_at = now + timedelta(minutes=5)

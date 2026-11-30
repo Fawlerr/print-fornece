@@ -185,7 +185,7 @@
           {% if nfse_certificate.expired %}<strong>Vencido: a NFS-e não pode ser emitida.</strong>{% elif nfse_certificate.expiring_soon %}<strong>Vence em {{ nfse_certificate.days_left }} dia(s): providencie a renovação.</strong>{% endif %}
         </p>
       {% else %}
-        <p class="alert alert-danger" role="alert">Nenhum certificado digital A1 cadastrado. Um desenvolvedor precisa enviá-lo em <a href="{% url 'integracoes:chaves' %}#certificado-nfse">Chaves de integração</a>.</p>
+        <p class="alert alert-danger" role="alert">Nenhum certificado digital A1 cadastrado. Um desenvolvedor precisa enviá-lo em {% if user.is_dev %}<a href="{% url 'integracoes:chaves' %}#certificado-nfse">Chaves de integração</a>{% else %}Chaves de integração{% endif %}.</p>
       {% endif %}
       <form method="post" novalidate>
         {% csrf_token %}
