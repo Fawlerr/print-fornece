@@ -105,6 +105,23 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); width:
 .data-table td, table.table td { border-bottom: 1px solid var(--line); }
 .data-table tbody tr:hover { background: var(--surface-2); }
 
+/* Tabelas no celular: um padrão só para todas as telas.
+   Rolagem horizontal dentro do próprio quadro, com a primeira coluna fixa,
+   para a página inteira não rolar para o lado. */
+@media (max-width: 767px) {
+  :is(.table-wrap, .table-responsive, [style*="overflow-x"]) { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  :is(.table-wrap, .table-responsive, [style*="overflow-x"]) > table { font-size: 14px; }
+  :is(.table-wrap, .table-responsive, [style*="overflow-x"]) > table th { white-space: nowrap; }
+  :is(.table-wrap, .table-responsive, [style*="overflow-x"]) > table :is(th, td) { padding: 10px 12px; }
+  :is(.table-wrap, .table-responsive, [style*="overflow-x"]) > table :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 1px 0 0 var(--line), 6px 0 8px -6px rgba(0, 0, 0, 0.35);
+  }
+}
+
 /* ---------- Etapas (uma tinta por etapa, igual em todo o sistema) ---------- */
 .stage-novo, .badge-novo { --stage-fg: var(--st-novo-fg); --stage-bg: var(--st-novo-bg); }
 .stage-aguardando_pagamento, .badge-aguardando_pagamento { --stage-fg: var(--st-aguardando-fg); --stage-bg: var(--st-aguardando-bg); }
