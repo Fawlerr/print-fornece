@@ -4,6 +4,11 @@
 {% block page_heading %}Produção{% endblock %}
 {% block body_class %}kanban-page{% endblock %}
 
+{% block extra_head %}
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/pages/kanban.css' %}">
+{% endblock %}
+
 {% block content %}
   <div class="section-heading">
     <div>
@@ -60,10 +65,14 @@
     </section>
   {% endif %}
 
-  <button class="btn btn-secondary kanban-filters-toggle no-print" type="button" data-toggle-filters aria-expanded="{% if request.GET %}true{% else %}false{% endif %}" aria-controls="kanban-filters">
-    <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtros{% if request.GET %} (ativos){% endif %}
-  </button>
-  <form class="card filters no-print{% if not request.GET %} is-collapsed{% endif %}" id="kanban-filters" method="get">
+  <div class="kanban-toolbar no-print">
+    <button class="btn btn-secondary kanban-filters-toggle" type="button" data-toggle-filters aria-expanded="false" aria-controls="kanban-filters">
+      <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtros{% if request.GET %} (ativos){% endif %}
+    </button>
+    <ul class="kanban-filters-summary" data-filters-summary aria-label="Filtros ativos"></ul>
+    {% if request.GET %}<a class="kanban-filters-clear" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  </div>
+  <form class="card filters no-print is-collapsed" id="kanban-filters" method="get">
     <label for="{{ filter_form.search.id_for_label }}">Buscar{{ filter_form.search }}</label>
     <label for="{{ filter_form.stage.id_for_label }}">Etapa{{ filter_form.stage }}</label>
     <label for="{{ filter_form.material_type.id_for_label }}">Material{{ filter_form.material_type }}</label>
