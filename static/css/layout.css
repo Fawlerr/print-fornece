@@ -1,0 +1,172 @@
+/* ==========================================================================
+   Print Fornece — Layout da casca: menu lateral (sidebar), topo e conteúdo.
+   Carregado depois de components.css e antes de kanban-card.css.
+
+   Menu lateral recolhível (static/js/sidebar.js):
+     <html class="sidebar-collapsed">  só ícones (computador)
+     <html class="sidebar-hidden">     menu escondido (computador)
+     <html class="sidebar-flyout">     tablet: menu inteiro aberto por cima
+     <html class="sidebar-drawer-open"> celular: gaveta aberta (trava a rolagem do fundo)
+     <html class="sidebar-preload">    sem animação até a primeira pintura
+   ========================================================================== */
+
+:root {
+  --sidebar-w: 252px;
+  --sidebar-w-collapsed: 72px;
+  --sidebar-current: var(--sidebar-w);
+  --sidebar-speed: 180ms;
+}
+
+.sidebar {
+  width: var(--sidebar-w);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* ---------- Botões do menu ---------- */
+.sidebar-tools {
+  display: none;
+  gap: var(--space-1, 4px);
+  margin-left: auto;
+}
+.sidebar-tool-btn,
+.menu-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid var(--line-strong, var(--line));
+  background: var(--surface-2, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+}
+.sidebar-tool-btn:hover,
+.menu-toggle:hover { color: var(--text); background: var(--surface-3, var(--surface-2)); }
+.brand .brand-mark { display: none; width: 36px; height: 36px; border-radius: 8px; }
+
+/* Dica (tooltip) dos ícones no modo recolhido */
+.sidebar-tooltip {
+  position: fixed;
+  z-index: 60;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: var(--radius-md, 6px);
+  background: var(--text);
+  color: var(--bg);
+  font: 600 13px/1.2 var(--font-body, system-ui);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-2, 0 6px 16px rgba(0, 0, 0, 0.35));
+}
+.sidebar-tooltip[hidden] { display: none; }
+
+/* ==========================================================================
+   Computador e tablet (a partir de 769 px)
+   ========================================================================== */
+@media (min-width: 769px) {
+  .menu-toggle { display: inline-grid; flex: 0 0 auto; }
+  .sidebar-tools { display: inline-flex; }
+  .brand { gap: var(--space-2, 8px); }
+  .brand .brand-logo { min-width: 0; flex: 1 1 auto; }
+
+  .main-content { margin-left: var(--sidebar-current); }
+  .sidebar,
+  .main-content {
+    transition: width var(--sidebar-speed) ease, margin-left var(--sidebar-speed) ease, transform var(--sidebar-speed) ease;
+  }
+  html.sidebar-preload .sidebar,
+  html.sidebar-preload .main-content { transition: none; }
+
+  /* ---- Só ícones ---- */
+  html.sidebar-collapsed { --sidebar-current: var(--sidebar-w-collapsed); }
+  html.sidebar-collapsed .sidebar { width: var(--sidebar-w-collapsed); }
+
+  /* ---- Escondido ---- */
+  html.sidebar-hidden { --sidebar-current: 0px; }
+  html.sidebar-hidden .sidebar { transform: translateX(-105%); visibility: hidden; }
+}
+
+/* Tablet: começa só com ícones; o botão abre o menu inteiro por cima do conteúdo. */
+@media (min-width: 769px) and (max-width: 1023px) {
+  :root,
+  html.sidebar-hidden,
+  html.sidebar-collapsed,
+  html.sidebar-flyout { --sidebar-current: var(--sidebar-w-collapsed); }
+  html.sidebar-hidden .sidebar { transform: none; visibility: visible; }
+  .sidebar { width: var(--sidebar-w-collapsed); }
+  .sidebar-tools { display: none; }
+  html.sidebar-flyout .sidebar { width: var(--sidebar-w); box-shadow: 10px 0 30px rgba(0, 0, 0, 0.35); z-index: 40; }
+  html.sidebar-flyout .menu-overlay.open { display: block; position: fixed; inset: 0; z-index: 35; background: var(--overlay, rgba(0, 0, 0, 0.6)); }
+}
+
+/* ---- Aparência do modo só ícones (computador recolhido e tablet fechado) ---- */
+@media (min-width: 1024px) {
+  html.sidebar-collapsed .sidebar .brand { flex-direction: column; padding: 12px 0; min-height: 0; justify-content: center; }
+  html.sidebar-collapsed .sidebar .brand .brand-logo { display: none !important; }
+  html.sidebar-collapsed .sidebar .brand .brand-mark { display: block; }
+  html.sidebar-collapsed .sidebar .sidebar-tools { margin: 0; flex-direction: column; }
+  html.sidebar-collapsed .sidebar [data-sidebar-hide] { display: none; }
+  html.sidebar-collapsed .sidebar nav { padding: 12px 10px; }
+  html.sidebar-collapsed .sidebar nav a,
+  html.sidebar-collapsed .sidebar nav button { position: relative; justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+  html.sidebar-collapsed .sidebar nav a > span:not(.sidebar-chat-badge),
+  html.sidebar-collapsed .sidebar nav button > span:not(.sidebar-online-badge),
+  html.sidebar-collapsed .sidebar .sidebar-user { display: none; }
+  html.sidebar-collapsed .sidebar nav i { width: auto; font-size: 18px; }
+  html.sidebar-collapsed .sidebar .sidebar-chat-badge { position: absolute; top: 4px; right: 8px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  html.sidebar-collapsed .sidebar .sidebar-online-badge { position: absolute; top: 4px; right: 6px; margin: 0; padding: 1px 5px; gap: 3px; font-size: 10px; }
+  html.sidebar-collapsed .sidebar .sidebar-online-badge .online-indicator-dot { width: 6px; height: 6px; }
+  html.sidebar-collapsed .sidebar .sidebar-logout-form { display: block; }
+}
+@media (min-width: 769px) and (max-width: 1023px) {
+  html:not(.sidebar-flyout) .sidebar .brand { padding: 12px 0; min-height: 0; justify-content: center; }
+  html:not(.sidebar-flyout) .sidebar .brand .brand-logo { display: none !important; }
+  html:not(.sidebar-flyout) .sidebar .brand .brand-mark { display: block; }
+  html:not(.sidebar-flyout) .sidebar nav { padding: 12px 10px; }
+  html:not(.sidebar-flyout) .sidebar nav a,
+  html:not(.sidebar-flyout) .sidebar nav button { position: relative; justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+  html:not(.sidebar-flyout) .sidebar nav a > span:not(.sidebar-chat-badge),
+  html:not(.sidebar-flyout) .sidebar nav button > span:not(.sidebar-online-badge),
+  html:not(.sidebar-flyout) .sidebar .sidebar-user { display: none; }
+  html:not(.sidebar-flyout) .sidebar nav i { width: auto; font-size: 18px; }
+  html:not(.sidebar-flyout) .sidebar .sidebar-chat-badge { position: absolute; top: 4px; right: 8px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  html:not(.sidebar-flyout) .sidebar .sidebar-online-badge { position: absolute; top: 4px; right: 6px; margin: 0; padding: 1px 5px; gap: 3px; font-size: 10px; }
+}
+
+/* ==========================================================================
+   Celular (até 768 px): gaveta por cima do conteúdo
+   ========================================================================== */
+@media (max-width: 768px) {
+  .sidebar {
+    width: min(86vw, 300px);
+    z-index: 40;
+    transition: transform var(--sidebar-speed) ease;
+  }
+  .menu-overlay.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: var(--overlay, rgba(0, 0, 0, 0.6)) !important;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.sidebar-drawer-open,
+  html.sidebar-drawer-open body { overflow: hidden; overscroll-behavior: none; }
+  .menu-toggle { width: 44px; height: 44px; }
+  html.sidebar-preload .sidebar { transition: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .main-content { transition: none !important; }
+}
+
+@media print {
+  .main-content { margin-left: 0 !important; }
+  .sidebar-tooltip { display: none !important; }
+}

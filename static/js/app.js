@@ -3,29 +3,7 @@
 
   const body = document.body;
 
-  const closeMenu = () => {
-    const sidebar = document.querySelector("#sidebar");
-    const overlay = document.querySelector(".menu-overlay");
-    if (sidebar) sidebar.classList.remove("open");
-    if (overlay) overlay.classList.remove("open");
-  };
-
-  document.querySelectorAll("[data-menu-open]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const sidebar = document.querySelector("#sidebar");
-      const overlay = document.querySelector(".menu-overlay");
-      if (sidebar) sidebar.classList.add("open");
-      if (overlay) overlay.classList.add("open");
-    });
-  });
-
-  document.querySelectorAll("[data-menu-close], .sidebar nav a").forEach((element) => {
-    element.addEventListener("click", closeMenu);
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
-  });
+  // Abrir/fechar/recolher o menu lateral: static/js/sidebar.js
 
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest("[data-confirm]");

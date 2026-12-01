@@ -3,6 +3,18 @@
 <html lang="pt-BR" data-theme="{% if user.is_authenticated and user.ui_theme == 'light' %}light{% else %}dark{% endif %}">
 <head>
   <meta charset="utf-8">
+  <script>
+    /* Estado do menu lateral antes da primeira pintura (ver static/js/sidebar.js). */
+    (function () {
+      var c = document.documentElement.classList;
+      c.add("sidebar-preload");
+      try {
+        var s = window.localStorage.getItem("pf.sidebar");
+        if (s === "collapsed") c.add("sidebar-collapsed");
+        else if (s === "hidden") c.add("sidebar-hidden");
+      } catch (e) {}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="{% if user.is_authenticated and user.ui_theme == 'light' %}#F5F6F2{% else %}#0E1210{% endif %}">
   <meta name="mobile-web-app-capable" content="yes">
@@ -21,6 +33,7 @@
   <link rel="preload" href="{% static 'fonts/archivo-latin-var.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}">
   <link rel="stylesheet" href="{% static 'css/kanban-card.css' %}">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
   {% block extra_head %}{% endblock %}
@@ -42,7 +55,7 @@
       {% include "includes/sidebar.html" %}
       <main class="main-content" id="main-content">
         <header class="topbar">
-          <button class="icon-button menu-toggle" type="button" data-menu-open aria-label="Abrir menu">
+          <button class="icon-button menu-toggle" type="button" data-sidebar-toggle aria-controls="sidebar" aria-expanded="true" aria-label="Menu" title="Menu">
             <i class="fa-solid fa-bars" aria-hidden="true"></i>
           </button>
           <div class="topbar-title">
@@ -209,6 +222,7 @@
   {% endblock %}
 
   <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/sidebar.js' %}" defer></script>
   {% if user.is_authenticated %}
     <div hidden data-receipt-print-config
          data-enabled="{% if receipt_print.enabled %}true{% else %}false{% endif %}"

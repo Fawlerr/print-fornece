@@ -1,4 +1,4 @@
-const CACHE_NAME = 'print-fornece-v8';
+const CACHE_NAME = 'print-fornece-v9';
 const ASSETS_TO_CACHE = [
   '/',
   '/static/css/style.css',
@@ -7,7 +7,10 @@ const ASSETS_TO_CACHE = [
   '/static/css/print-fornece-updates.css',
   '/static/css/tokens.css',
   '/static/css/components.css',
+  '/static/css/layout.css',
+  '/static/css/kanban-card.css',
   '/static/js/app.js',
+  '/static/js/sidebar.js',
   '/static/js/order-calculator.js',
   '/static/js/receipt-print.js',
   '/static/logo.jpg',
