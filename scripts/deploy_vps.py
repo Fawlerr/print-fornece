@@ -1,15 +1,19 @@
 import os
 import sys
 import paramiko
+from getpass import getpass
 from pathlib import Path
 
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
-HOST = "177.7.52.70"
-PORT = 22
-USER = "root"
-PASS = "Rootcliion961084#"
+# Acesso a VPS: nada de senha no codigo (o repositorio e publico).
+#   VPS_SSH_KEY   caminho da chave privada SSH (recomendado)
+#   VPS_PASSWORD  senha do usuario (alternativa)
+# Sem nenhuma das duas, rode com --perguntar-senha para digitar a senha.
+HOST = os.environ.get("VPS_HOST", "177.7.52.70")
+PORT = int(os.environ.get("VPS_PORT", "22"))
+USER = os.environ.get("VPS_USER", "root")
 GIT_REPO = "https://github.com/Fawlerr/print-fornece.git"
 
 def log(msg):
@@ -39,7 +43,18 @@ def main():
     log(f"Connecting to {USER}@{HOST}:{PORT}...")
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    ssh.connect(HOST, port=PORT, username=USER, password=PASS, timeout=15)
+    key_path = os.environ.get("VPS_SSH_KEY")
+    if key_path:
+        ssh.connect(HOST, port=PORT, username=USER, key_filename=os.path.expanduser(key_path), timeout=15)
+    else:
+        password = os.environ.get("VPS_PASSWORD")
+        if not password:
+            if "--perguntar-senha" not in sys.argv:
+                log("Defina VPS_SSH_KEY ou VPS_PASSWORD, ou rode com --perguntar-senha.")
+                sys.exit(2)
+            password = getpass(f"Senha de {USER}@{HOST}: ")
+        ssh.connect(HOST, port=PORT, username=USER, password=password, timeout=15,
+                    look_for_keys=False, allow_agent=False)
     log("Connected successfully via SSH!")
 
     target_dirs = ["/var/www/print-fornece", "/opt/print-fornece"]
@@ -119,7 +134,7 @@ def main():
     # Test HTTP & API responses on VPS
     log("Testing HTTP response and health check on VPS...")
     execute_remote(ssh, "curl -s -i http://localhost:8080/health/")
-    execute_remote(ssh, "curl -s -i http://localhost:8080/login/")
+    execute_remote(ssh, "curl -s -i http://localhost:8080/accounts/login/")
 
     ssh.close()
     log("Deployment and validation on VPS completed successfully!")
