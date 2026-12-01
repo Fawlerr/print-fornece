@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Print Fornece — Detalhe do pedido (production/detail.html)
+   ========================================================================== */
+
+.order-detail-page .grid.two-col > section { scroll-margin-top: 80px; }
+.detail-quickbar { display: none; }
+
+/* Computador: conteúdo com largura confortável em telas muito largas */
+@media (min-width: 1600px) {
+  .order-detail-page #page-content { max-width: 1480px; margin-inline: auto; }
+}
+
+@media (max-width: 767px) {
+  /* Ações do topo: grade de 2 colunas, botão principal ocupa a linha toda */
+  .order-detail-page .detail-actions {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .order-detail-page .detail-actions > .btn { width: 100%; min-height: 44px; padding: 0 10px; font-size: 14px; }
+  .order-detail-page .detail-actions > .btn-primary { grid-column: 1 / -1; }
+
+  /* Resumo do pedido: dois dados por linha, mais compacto */
+  .order-detail-page .detail-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+  .order-detail-page .detail-grid > div { padding: 10px 12px !important; min-width: 0; }
+  .order-detail-page .detail-grid small { font-size: 12px; margin-bottom: 2px; }
+  .order-detail-page .detail-grid strong { font-size: 15px; overflow-wrap: anywhere; }
+  .order-detail-page .detail-grid > div:nth-child(n+7) { grid-column: 1 / -1; }
+
+  .order-detail-page .card.card-pad { padding: 14px; }
+  .order-detail-page .grid.two-col { gap: 14px; }
+
+  /* Ações de produção: campo e botão empilhados, alvos de 44 px */
+  .order-detail-page #acoes-producao form > div[style*="display: flex"] { flex-wrap: wrap; }
+  .order-detail-page #acoes-producao select { flex: 1 1 100% !important; min-height: 44px; }
+  .order-detail-page #acoes-producao .btn { min-height: 44px !important; height: auto !important; }
+
+  /* Barra fixa de atalhos, logo acima do menu inferior */
+  .detail-quickbar {
+    display: flex;
+    position: fixed;
+    left: 8px; right: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 6px);
+    z-index: 25;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-2, 0 6px 16px rgba(0, 0, 0, 0.35));
+  }
+  .detail-quickbar a,
+  .detail-quickbar button {
+    flex: 1 1 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 48px; padding: 4px 2px;
+    border: 0; border-radius: 10px; background: transparent;
+    color: var(--text); font: 600 11px/1.1 var(--font-body, system-ui); text-decoration: none; cursor: pointer;
+  }
+  .detail-quickbar i { font-size: 17px; color: var(--brand-text); }
+  .detail-quickbar a:active,
+  .detail-quickbar button:active { background: var(--surface-2); }
+  .order-detail-page .page-body { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
+}
