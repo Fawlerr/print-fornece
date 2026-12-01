@@ -1,21 +1,21 @@
-<article class="order-card stage-{{ order.stage }}{% if order.is_late %} is-late{% endif %}" draggable="true" data-order-id="{{ order.pk }}" data-stage="{{ order.stage }}" data-payment-status="{{ order.payment_status }}" data-remaining-amount="{{ order.remaining_amount }}" data-detail-url="{% url 'production:detail' pk=order.pk %}" data-kanban-endpoint="{% url 'production:move_stage' pk=order.pk %}">
+{% load fiscal %}<article class="order-card stage-{{ order.stage }}{% if order.is_late %} is-late{% endif %}" draggable="true" data-order-id="{{ order.pk }}" data-stage="{{ order.stage }}" data-payment-status="{{ order.payment_status }}" data-remaining-amount="{{ order.remaining_amount }}" data-detail-url="{% url 'production:detail' pk=order.pk %}" data-kanban-endpoint="{% url 'production:move_stage' pk=order.pk %}">
   <div class="order-card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;">
     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-      <span class="order-number" style="font-weight: 700; color: var(--text);">#{{ order.number }}</span>
+      <span class="order-number" style="font-weight: 700; color: #f8fafc;">#{{ order.number }}</span>
       {% if order.is_uv %}
-        <span class="badge-material-type badge-material-uv" style="font-size: 0.70rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; background: var(--st-pre-bg); color: var(--st-pre-fg); border: 1px solid color-mix(in srgb, var(--st-pre-fg) 55%, transparent); letter-spacing: 0.2px;">
+        <span class="badge-material-type badge-material-uv" style="font-size: 0.70rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; background: rgba(168, 85, 247, 0.22); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.5); letter-spacing: 0.2px;">
           {{ order.primary_material_label }}
         </span>
       {% else %}
-        <span class="badge-material-type" style="font-size: 0.70rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--st-novo-bg); color: var(--st-novo-fg); border: 1px solid color-mix(in srgb, var(--st-novo-fg) 55%, transparent);">
+        <span class="badge-material-type" style="font-size: 0.70rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">
           {{ order.primary_material_label }}
         </span>
       {% endif %}
-      <span class="badge-attachment-count" title="{{ order.attachment_count|default:0 }} arquivo(s) anexado(s)" style="font-size: 0.70rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--surface-3); color: var(--text); border: 1px solid var(--line-strong); display: inline-flex; align-items: center; gap: 3px;">
+      <span class="badge-attachment-count" title="{{ order.attachment_count|default:0 }} arquivo(s) anexado(s)" style="font-size: 0.70rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.35); display: inline-flex; align-items: center; gap: 3px;">
         <i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ order.attachment_count|default:0 }} arq
       </span>
       {% if order.priority == "urgente" %}
-        <span class="priority" title="Pedido Urgente" style="font-size: 0.70rem; padding: 2px 6px; border-radius: 4px; background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); border: 1px solid color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent);">
+        <span class="priority" title="Pedido Urgente" style="font-size: 0.70rem; padding: 2px 6px; border-radius: 4px; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);">
           <i class="fa-solid fa-bolt" aria-hidden="true"></i> Urgente
         </span>
       {% endif %}
@@ -25,15 +25,15 @@
         <i class="fa-solid fa-check"></i> Pago
       </span>
     {% elif order.payment_status == "parcial" %}
-      <span class="badge badge-parcial" style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: var(--st-producao-bg); color: var(--st-aguardando-fg); border: 1px solid color-mix(in srgb, var(--st-producao-fg) 55%, transparent);" title="Resta pagar: R$ {{ order.remaining_amount|floatformat:2 }}">
+      <span class="badge badge-parcial" style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: rgba(245, 185, 66, 0.2); color: #ffd678; border: 1px solid rgba(245, 185, 66, 0.45);" title="Resta pagar: R$ {{ order.remaining_amount|floatformat:2 }}">
         <i class="fa-solid fa-circle-half-stroke"></i> Resta R$ {{ order.remaining_amount|floatformat:2 }}
       </span>
     {% elif order.payment_method == "na_retirada" %}
-      <span class="badge badge-na_retirada" style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: var(--st-producao-bg); color: var(--st-aguardando-fg); border: 1px solid color-mix(in srgb, var(--st-producao-fg) 55%, transparent);" title="Pagamento acordado na retirada: R$ {{ order.remaining_amount|floatformat:2 }}">
+      <span class="badge badge-na_retirada" style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.5);" title="Pagamento acordado na retirada: R$ {{ order.remaining_amount|floatformat:2 }}">
         <i class="fa-solid fa-hand-holding-dollar"></i> Na Retirada
       </span>
     {% else %}
-      <span class="badge badge-nao_pago" style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); border: 1px solid color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent);" title="Pagamento pendente: R$ {{ order.remaining_amount|floatformat:2 }}">
+      <span class="badge badge-nao_pago" style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45);" title="Pagamento pendente: R$ {{ order.remaining_amount|floatformat:2 }}">
         <i class="fa-solid fa-triangle-exclamation"></i> Não pago
       </span>
     {% endif %}
@@ -53,28 +53,28 @@
 
   <!-- Alerta Chamativo de Pagamento Pendente na Retirada -->
   {% if order.remaining_amount > 0 %}
-    <div class="kanban-unpaid-ready-alert" style="{% if order.stage != 'pronto_retirada' %}display: none;{% else %}display: flex;{% endif %} margin-bottom: 8px; padding: 5px 8px; border-radius: 6px; background: var(--st-cancelado-bg); border: 1px solid var(--st-cancelado-fg); color: var(--st-cancelado-fg); font-size: 0.75rem; font-weight: 700; align-items: center; justify-content: space-between; gap: 4px;">
-      <span><i class="fa-solid fa-triangle-exclamation" style="color: var(--st-cancelado-fg);"></i> Cobrar na Retirada:</span>
-      <strong style="color: var(--text); font-size: 0.80rem; background: var(--st-cancelado-bg); padding: 1px 6px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent);">R$ {{ order.remaining_amount|floatformat:2 }}</strong>
+    <div class="kanban-unpaid-ready-alert" style="{% if order.stage != 'pronto_retirada' %}display: none;{% else %}display: flex;{% endif %} margin-bottom: 8px; padding: 5px 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #fca5a5; font-size: 0.75rem; font-weight: 700; align-items: center; justify-content: space-between; gap: 4px;">
+      <span><i class="fa-solid fa-triangle-exclamation" style="color: #ef4444;"></i> Cobrar na Retirada:</span>
+      <strong style="color: #ffffff; font-size: 0.80rem; background: rgba(239,68,68,0.35); padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(239,68,68,0.5);">R$ {{ order.remaining_amount|floatformat:2 }}</strong>
     </div>
   {% endif %}
 
   <!-- Resumo de Itens / Medidas -->
   {% if order.items.all %}
-    <div class="order-card-specs" style="margin-bottom: 8px; font-size: 0.78rem; color: var(--muted, var(--muted)); display: flex; flex-direction: column; gap: 2px;">
+    <div class="order-card-specs" style="margin-bottom: 8px; font-size: 0.78rem; color: var(--muted, #94a3b8); display: flex; flex-direction: column; gap: 2px;">
       {% for item in order.items.all|slice:":2" %}
         <div style="display: flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
           {% if item.kind == "produto" %}
-            <i class="fa-solid fa-shirt" style="color: var(--st-novo-fg); font-size: 0.72rem;"></i>
+            <i class="fa-solid fa-shirt" style="color: #38bdf8; font-size: 0.72rem;"></i>
             <span>{{ item.billing_quantity|floatformat:0 }}x {{ item.material_name }} ({{ item.product_size|default:"M" }})</span>
           {% elif item.kind == "material" and item.art_width_cm %}
-            <i class="fa-solid fa-print" style="color: var(--brand-text); font-size: 0.72rem;"></i>
+            <i class="fa-solid fa-print" style="color: #34d399; font-size: 0.72rem;"></i>
             <span>{{ item.art_width_cm|floatformat:0 }}x{{ item.art_height_cm|floatformat:0 }}cm ({{ item.art_quantity }} un)</span>
           {% elif item.kind == "servico" %}
-            <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--st-aguardando-fg); font-size: 0.72rem;"></i>
+            <i class="fa-solid fa-wand-magic-sparkles" style="color: #fbbf24; font-size: 0.72rem;"></i>
             <span>{{ item.material_name }}</span>
           {% elif item.kind == "ajuste" %}
-            <i class="fa-solid fa-sliders" style="color: var(--muted); font-size: 0.72rem;"></i>
+            <i class="fa-solid fa-sliders" style="color: #94a3b8; font-size: 0.72rem;"></i>
             <span>{{ item.material_name }}</span>
           {% endif %}
         </div>
@@ -87,11 +87,11 @@
         {% endif %}
       {% endwith %}
       {% if order.items.all|length > 2 %}
-        <small style="color: var(--muted); font-size: 0.72rem;">+{{ order.items.all|length|add:"-2" }} outro(s) item(ns)</small>
+        <small style="color: #64748b; font-size: 0.72rem;">+{{ order.items.all|length|add:"-2" }} outro(s) item(ns)</small>
       {% endif %}
     </div>
   {% elif order.description %}
-    <p class="order-description" style="margin: 0 0 8px 0; font-size: 0.8rem; color: var(--muted, var(--muted));">{{ order.description|truncatechars:70 }}</p>
+    <p class="order-description" style="margin: 0 0 8px 0; font-size: 0.8rem; color: var(--muted, #94a3b8);">{{ order.description|truncatechars:70 }}</p>
   {% endif %}
 
   <div class="order-meta" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;">
@@ -101,27 +101,82 @@
         <i class="fa-solid fa-print" aria-hidden="true"></i> Reimprimir nota
       </button>
     {% endif %}
+    <!-- B1: NFS-e (nota fiscal de serviço) — não confundir com "Reimprimir nota" (recibo térmico) -->
+    {% with nfse=order|nfse_latest %}
+      {% if nfse and nfse.status == "autorizada" %}
+        <a class="badge-nfse badge-nfse--ok" href="{% url 'fiscal:pdf' pk=nfse.pk %}" target="_blank" rel="noopener" title="Baixar o PDF da {{ nfse.badge_label }}{% if nfse.is_homologation %} (ambiente de testes){% endif %}" onclick="event.stopPropagation();">
+          <i class="fa-solid fa-file-invoice" aria-hidden="true"></i> {{ nfse.badge_label }}{% if nfse.is_homologation %} <small>(teste)</small>{% endif %}
+        </a>
+        {% if order|nfse_edited %}<span class="badge-nfse badge-nfse--warn" title="O pedido foi alterado depois da NFS-e"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Alterado após NFS-e</span>{% endif %}
+      {% elif nfse and nfse.status == "pendente" or nfse and nfse.status == "processando" or nfse and nfse.status == "cancelamento_pendente" %}
+        <span class="badge-nfse" title="{{ nfse.get_status_display }}"><i class="fa-solid fa-spinner" aria-hidden="true"></i> {{ nfse.badge_label }}</span>
+      {% elif nfse_enabled and order|nfse_stage_ok and not user.is_prepress_production_only %}
+        {% if nfse and nfse.status == "rejeitada" or nfse and nfse.status == "erro" %}
+          <span class="badge-nfse badge-nfse--error" title="{{ nfse.error_message|default:'Erro na emissão' }}"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> NFS-e com erro</span>
+          <button type="button" class="kanban-card-action" data-kanban-nfse-retry="{% url 'fiscal:retry' pk=nfse.pk %}" title="Tentar emitir a NFS-e de novo" aria-label="Tentar de novo a NFS-e do pedido {{ order.number }}">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tentar de novo
+          </button>
+        {% else %}
+          {% if nfse and nfse.status == "cancelada" %}<span class="badge-nfse" title="NFS-e anterior cancelada">NFS-e cancelada</span>{% endif %}
+          <button type="button" class="kanban-card-action" data-kanban-nfse-emit="{% url 'fiscal:emit' order_pk=order.pk %}" data-nfse-preview="{% url 'fiscal:preview' order_pk=order.pk %}" title="Emitir a nota fiscal de serviço (NFS-e) do pedido #{{ order.number }}" aria-label="Emitir NFS-e do pedido {{ order.number }}">
+            <i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Emitir NFS-e
+          </button>
+        {% endif %}
+      {% elif nfse and nfse.status == "cancelada" %}
+        <span class="badge-nfse">NFS-e cancelada</span>
+      {% elif nfse %}
+        <span class="badge-nfse badge-nfse--error" title="{{ nfse.error_message }}">NFS-e com erro</span>
+      {% endif %}
+    {% endwith %}
+
     {% if order.payment_status == "pago" %}
     {% elif order.payment_status == "parcial" %}
       <form method="post" action="{% url 'orders:mark_as_paid' pk=order.pk %}?next={{ request.get_full_path|urlencode }}" style="display: inline;" onclick="event.stopPropagation();">
         {% csrf_token %}
-        <button type="submit" title="Alterar manualmente para Pedido Pago" style="background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); border-radius: 4px; padding: 2px 6px; color: var(--brand-text); cursor: pointer; font-size: 0.70rem; font-weight: 600;">
+        <button type="submit" title="Alterar manualmente para Pedido Pago" style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); border-radius: 4px; padding: 2px 6px; color: #34d399; cursor: pointer; font-size: 0.70rem; font-weight: 600;">
           <i class="fa-solid fa-check"></i> Quitar
         </button>
       </form>
     {% else %}
       <form method="post" action="{% url 'orders:mark_as_paid' pk=order.pk %}?next={{ request.get_full_path|urlencode }}" style="display: inline;" onclick="event.stopPropagation();">
         {% csrf_token %}
-        <button type="submit" title="Alterar manualmente para Pedido Pago" style="background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); border-radius: 4px; padding: 2px 6px; color: var(--brand-text); cursor: pointer; font-size: 0.70rem; font-weight: 600;">
+        <button type="submit" title="Alterar manualmente para Pedido Pago" style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); border-radius: 4px; padding: 2px 6px; color: #34d399; cursor: pointer; font-size: 0.70rem; font-weight: 600;">
           <i class="fa-solid fa-check"></i> Pagar
         </button>
       </form>
     {% endif %}
 
-    {% if order.notified_whatsapp %}
-      <span class="badge badge-avisado" title="Avisado no WhatsApp{% if order.notified_whatsapp_by %} por {{ order.notified_whatsapp_by.name|default:order.notified_whatsapp_by.email }}{% endif %}{% if order.notified_whatsapp_at %} em {{ order.notified_whatsapp_at|date:'d/m H:i' }}{% endif %}" style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand-text); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); font-weight: 700; display: inline-flex; align-items: center; gap: 3px;">
+    {% if order.stage == "pronto_retirada" %}
+      <!-- B2: selo só do aviso de pronto (não confunde com o aviso do orçamento) -->
+      {% if order.ready_notified_at %}
+        <span class="badge badge-ready-notified" title="Avisado de pronto{% if order.ready_notified_by %} por {{ order.ready_notified_by.name|default:order.ready_notified_by.email }}{% endif %} em {{ order.ready_notified_at|date:'d/m H:i' }} ({{ order.get_ready_notified_channel_display }})">
+          <i class="fa-solid fa-check" aria-hidden="true"></i> Cliente avisado {{ order.ready_notified_at|date:"H:i" }}
+        </span>
+      {% else %}
+        <span class="badge badge-ready-not-notified" title="O cliente ainda não foi avisado de que o pedido está pronto">
+          <i class="fa-solid fa-bell-slash" aria-hidden="true"></i> Não avisado
+        </span>
+      {% endif %}
+      <button type="button" class="kanban-card-action" data-kanban-notify-ready="{% url 'production:notify_ready' pk=order.pk %}" data-client-name="{{ order.client_name }}" data-resend="1" data-notified-at="{{ order.ready_notified_at|date:'d/m H:i' }}" title="Avisar {{ order.client_name }} de novo" aria-label="Avisar de novo: pedido {{ order.number }}">
+        <i class="fa-solid fa-bell" aria-hidden="true"></i> {% if order.ready_notified_at %}Avisar de novo{% else %}Avisar{% endif %}
+      </button>
+    {% elif order.notified_whatsapp %}
+      <span class="badge badge-avisado" title="Avisado no WhatsApp{% if order.notified_whatsapp_by %} por {{ order.notified_whatsapp_by.name|default:order.notified_whatsapp_by.email }}{% endif %}{% if order.notified_whatsapp_at %} em {{ order.notified_whatsapp_at|date:'d/m H:i' }}{% endif %}" style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: rgba(37, 211, 102, 0.16); color: #25D366; border: 1px solid rgba(37, 211, 102, 0.35); font-weight: 700; display: inline-flex; align-items: center; gap: 3px;">
         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Avisado
       </span>
+    {% endif %}
+
+    {% if order.stage == "novo" or order.stage == "aguardando_pagamento" %}
+      {% if order.paid_amount > 0 %}
+        <!-- B3: já entrou dinheiro: o cancelamento pede a senha de gerente no detalhe -->
+        <a class="kanban-card-action kanban-card-action--danger" href="{% url 'production:detail' pk=order.pk %}#cancelar" title="Cancelar pedido #{{ order.number }} (pede a senha de gerente)" aria-label="Cancelar pedido {{ order.number }}">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar
+        </a>
+      {% else %}
+        <button type="button" class="kanban-card-action kanban-card-action--danger" data-kanban-cancel="{% url 'production:cancel' pk=order.pk %}" data-order-number="{{ order.number }}" title="Cancelar pedido #{{ order.number }}" aria-label="Cancelar pedido {{ order.number }}">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar
+        </button>
+      {% endif %}
     {% endif %}
 
     {% if chat_disponivel and order.client_whatsapp %}
@@ -136,7 +191,7 @@
     {% endif %}
     
     <span class="order-details-item" title="Turno: {{ order.get_shift_display }}{% if order.due_at %} · Prazo: {{ order.due_at|date:'d/m H:i' }}{% endif %}" style="font-size: 0.76rem;">
-      <i class="fa-regular fa-clock" aria-hidden="true"></i> {{ order.get_shift_display }}{% if order.due_at %} <small style="color: var(--text);">· {{ order.due_at|date:"d/m H:i" }}</small>{% endif %}
+      <i class="fa-regular fa-clock" aria-hidden="true"></i> {{ order.get_shift_display }}{% if order.due_at %} <small style="color: #cbd5e1;">· {{ order.due_at|date:"d/m H:i" }}</small>{% endif %}
     </span>
 
     {% if order.attachment_count > 0 %}
@@ -154,7 +209,16 @@
     <p class="late" style="margin: 0 0 6px 0; font-size: 0.78rem;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Entrega atrasada</p>
   {% endif %}
 
-  <div class="order-card-controls order-stage-actions" style="margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line);">
+  {% if order.stage == "em_producao" %}
+    <div class="order-card-ready-row">
+      <!-- B2: um clique move para Pronto pra Retirada e avisa o cliente no WhatsApp -->
+      <button type="button" class="kanban-notify-ready-btn" data-kanban-notify-ready="{% url 'production:notify_ready' pk=order.pk %}" data-client-name="{{ order.client_name }}" title="Mover para Pronto pra Retirada e avisar {{ order.client_name }} no WhatsApp" aria-label="Avisar pronto: pedido {{ order.number }}">
+        <i class="fa-solid fa-bell" aria-hidden="true"></i> Avisar pronto
+      </button>
+    </div>
+  {% endif %}
+
+  <div class="order-card-controls order-stage-actions" style="margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);">
     {% if previous_stage %}
       <button class="kanban-stage-button" type="button" data-order-move="{{ order.pk }}" data-stage="{{ previous_stage }}" aria-label="Voltar uma etapa" title="Voltar uma etapa">
         <i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span class="desktop-only"> Voltar</span>
@@ -162,6 +226,7 @@
     {% else %}
       <span class="kanban-stage-spacer" aria-hidden="true"></span>
     {% endif %}
+
 
     {% if next_stage %}
       <button class="kanban-stage-button kanban-stage-button-next" type="button" data-order-move="{{ order.pk }}" data-stage="{{ next_stage }}" aria-label="Avançar uma etapa" title="Avançar uma etapa">

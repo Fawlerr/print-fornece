@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Ranking da Equipe | Print Fornece{% endblock %}
+{% block page_heading %}Ranking da Equipe{% endblock %}
+
+{% block content %}
+  {% include "reports/_report_tabs.html" %}
+
+  <div class="section-heading">
+    <div>
+      <h2>Quem mais atendeu e produziu</h2>
+      <p>Pedidos contados pelo responsável, criados no período <strong>{{ period.label }}</strong>.</p>
+    </div>
+  </div>
+
+  {% include "reports/_period_filter.html" with hide_compare=True hide_exports=True %}
+
+  <section class="card card-pad ranking-card" aria-labelledby="staff-orders-title">
+    <h2 id="staff-orders-title">Pedidos por funcionário</h2>
+    <div class="table-wrap">
+      <table class="data-table ranking-table">
+        <thead>
+          <tr>
+            <th scope="col" class="rank-col">Posição</th>
+            <th scope="col">Funcionário</th>
+            <th scope="col" class="num">Pedidos</th>
+            <th scope="col" class="num">Entregues no período</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in team_rows %}
+            <tr{% if r.user_id == user.pk %} class="is-selected"{% endif %}>
+              <td class="rank-col">{% include "reports/_rank_badge.html" with rank=r.rank %}</td>
+              <td><strong>{{ r.name }}</strong>{% if r.user_id == user.pk %} <small>(você)</small>{% endif %}
+                <div class="rank-bar" aria-hidden="true"><span style="width: {{ r.bar|floatformat:0 }}%"></span></div>
+              </td>
+              <td class="num"><strong>{{ r.orders_count }}</strong></td>
+              <td class="num">{{ r.delivered_count }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="empty-state">Nenhum pedido registrado no período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card card-pad ranking-card" aria-labelledby="staff-meters-title">
+    <h2 id="staff-meters-title">Metros na produção</h2>
+    <div class="table-wrap">
+      <table class="data-table ranking-table">
+        <thead>
+          <tr>
+            <th scope="col" class="rank-col">Posição</th>
+            <th scope="col">Operador</th>
+            <th scope="col" class="num">Enviou p/ Pré-Impressão</th>
+            <th scope="col" class="num">Enviou p/ Produção</th>
+            <th scope="col" class="num">Finalizou (Pronto)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in meter_rows %}
+            <tr{% if m.user_id == user.pk %} class="is-selected"{% endif %}>
+              <td class="rank-col">{% include "reports/_rank_badge.html" with rank=m.rank %}</td>
+              <td><strong>{{ m.name }}</strong>{% if m.user_id == user.pk %} <small>(você)</small>{% endif %}</td>
+              <td class="num">{{ m.pre|floatformat:2 }} m</td>
+              <td class="num">{{ m.producao|floatformat:2 }} m</td>
+              <td class="num"><strong>{{ m.pronto|floatformat:2 }} m</strong></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="empty-state">Nenhum card foi movido na produção neste período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

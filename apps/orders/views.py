@@ -29,9 +29,9 @@ from .calculator import (
     full_catalogue,
 )
 from .forms import OrderForm
-from .models import Order, OrderAttachment, OrderHistory, OrderItem, OrderStageHistory
+from .models import Order, OrderAttachment, OrderHistory, OrderItem
 from .pdf import generate_order_receipt_pdf
-from .services import create_order, price_cart, require_order_access, update_order
+from .services import create_order, price_cart, record_stage_change, require_order_access, update_order
 
 
 class OrderCreateView(LoginRequiredMixin, CreateView):
@@ -356,7 +356,7 @@ def register_payment(request, pk: int):
             if order.stage in {Order.Stage.NEW, Order.Stage.AWAITING_PAYMENT}:
                 order.stage = Order.Stage.PAYMENT_CONFIRMED
                 order.stage_updated_at = timezone.now()
-                OrderStageHistory.objects.create(order=order, previous_stage=Order.Stage.AWAITING_PAYMENT, new_stage=Order.Stage.PAYMENT_CONFIRMED, user=request.user)
+                record_stage_change(order, Order.Stage.AWAITING_PAYMENT, Order.Stage.PAYMENT_CONFIRMED, request.user)
         else:
             order.payment_status = Order.PaymentStatus.PARTIAL
 
@@ -432,12 +432,7 @@ def mark_order_as_paid(request, pk: int):
         previous_stage = order.stage
         order.stage = Order.Stage.PAYMENT_CONFIRMED
         order.stage_updated_at = timezone.now()
-        OrderStageHistory.objects.create(
-            order=order,
-            previous_stage=previous_stage,
-            new_stage=Order.Stage.PAYMENT_CONFIRMED,
-            user=request.user,
-        )
+        record_stage_change(order, previous_stage, Order.Stage.PAYMENT_CONFIRMED, request.user)
 
     order.save()
     desc = f"Status alterado manualmente para Pedido Pago (R$ {order.paid_amount:.2f} via {order.get_payment_method_display()})."

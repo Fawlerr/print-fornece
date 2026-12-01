@@ -1,0 +1,41 @@
+{% comment %}
+B3 — modal de cancelamento reaproveitado no detalhe e no Kanban.
+Parâmetros:
+  dialog_id      id do <dialog> (padrão: cancel-order-dialog)
+  action_url     URL do POST (no Kanban fica vazio e o JS preenche)
+  order_number   número do pedido (no Kanban o JS preenche)
+  requires_pin   mostra o campo de senha de gerente
+  nfse_docs      (opcional) NFS-e do pedido: com nota autorizada, oferece cancelar a NFS-e junto (B1)
+Quem decide se a senha é necessária é sempre o backend.
+{% endcomment %}
+<dialog id="{{ dialog_id|default:'cancel-order-dialog' }}" class="pf-dialog" aria-labelledby="{{ dialog_id|default:'cancel-order-dialog' }}-title">
+  <form method="post" action="{{ action_url }}" autocomplete="off" data-cancel-form>
+    {% csrf_token %}
+    <h2 id="{{ dialog_id|default:'cancel-order-dialog' }}-title">Cancelar pedido <span data-cancel-order-number>{{ order_number }}</span></h2>
+    <p>O pedido não é apagado: ele vai para "Cancelado" e fica no histórico. Somente um administrador pode restaurá-lo.</p>
+    {% if not requires_pin %}
+      <p class="cancel-free-note" role="note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Este pedido ainda não teve pagamento confirmado. Informe só o motivo.</p>
+    {% endif %}
+    <label for="{{ dialog_id|default:'cancel-order-dialog' }}-reason">Motivo do cancelamento <span aria-hidden="true">*</span>
+      <textarea id="{{ dialog_id|default:'cancel-order-dialog' }}-reason" name="cancellation_reason" rows="3" required minlength="5" maxlength="500" placeholder="Ex.: cliente desistiu do pedido" data-cancel-reason></textarea>
+    </label>
+    {% if requires_pin %}
+      <label for="{{ dialog_id|default:'cancel-order-dialog' }}-pin">Senha de cancelamento (gerente) <span aria-hidden="true">*</span></label>
+      <div class="pin-field">
+        <input id="{{ dialog_id|default:'cancel-order-dialog' }}-pin" name="cancellation_pin" type="password" inputmode="numeric" autocomplete="off" required maxlength="32" data-cancel-pin>
+        <button type="button" class="btn btn-secondary" data-toggle-pin aria-pressed="false" aria-controls="{{ dialog_id|default:'cancel-order-dialog' }}-pin">Mostrar</button>
+      </div>
+    {% endif %}
+    {% for doc in nfse_docs %}{% if doc.status == "autorizada" %}
+      <label class="cancel-nfse-option">
+        <input type="checkbox" name="cancel_nfse" value="1" checked>
+        Este pedido tem a {{ doc.badge_label }} autorizada. Cancelar a NFS-e também{% if not user.is_administrator %} (só um administrador pode; fica registrada a pendência){% endif %}.
+      </label>
+    {% endif %}{% endfor %}
+    <p class="cancel-dialog-error" role="alert" data-cancel-error hidden></p>
+    <div class="pf-dialog__actions">
+      <button type="button" class="btn btn-secondary" data-close-cancel-dialog>Voltar</button>
+      <button type="submit" class="btn btn-danger">Confirmar cancelamento</button>
+    </div>
+  </form>
+</dialog>

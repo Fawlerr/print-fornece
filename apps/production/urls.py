@@ -14,6 +14,8 @@ urlpatterns = [
     path("<int:pk>/cancel/", views.cancel, name="cancel"),
     path("<int:pk>/restore/", views.restore, name="restore"),
     path("<int:pk>/mark-notified/", views.mark_whatsapp_notified, name="mark_whatsapp_notified"),
+    path("<int:pk>/notify-ready/", views.notify_ready, name="notify_ready"),
+    path("<int:pk>/notify-ready/manual/", views.mark_ready_notified_manual, name="mark_ready_notified_manual"),
     path("updates/", views.kanban_updates, name="kanban_updates"),
 ]
 

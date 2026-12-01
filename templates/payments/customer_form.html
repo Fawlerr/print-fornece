@@ -74,6 +74,23 @@
         </label>
       </div>
 
+      <fieldset class="form-fieldset" id="dados-nfse">
+        <legend><i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Dados para a NFS-e (opcional)</legend>
+        <p class="help">Para emitir a NFS-e basta o CPF/CNPJ válido. O endereço só é enviado quando estiver completo (CEP, código IBGE, rua, número e bairro).</p>
+        <div class="form-grid">
+          {% for field in form %}
+            {% if field.name in "razao_social inscricao_estadual inscricao_municipal cep logradouro numero complemento bairro cidade uf codigo_ibge" %}
+              <label for="{{ field.id_for_label }}"{% if field.name == "logradouro" %} class="full"{% endif %}>
+                <span>{{ field.label|capfirst }}</span>
+                {{ field }}
+                {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
+                {% if field.errors %}<span class="form-error">{{ field.errors.0 }}</span>{% endif %}
+              </label>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </fieldset>
+
       <div class="form-actions">
         <a class="btn btn-secondary" href="{% if object %}{% url 'payments:customer_detail' pk=object.pk %}{% else %}{% url 'payments:customer_list' %}{% endif %}">Cancelar</a>
         <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Salvar Cliente</button>

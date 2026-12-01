@@ -51,7 +51,10 @@ class ClienteForm(forms.ModelForm):
 
     class Meta:
         model = Cliente
-        fields = ["nome", "telefone", "cpf_cnpj", "email", "preco_especial_metro", "preco_especial_dtf_uv", "saldo_credito", "metros_saldo", "observacoes"]
+        fields = [
+            "nome", "telefone", "cpf_cnpj", "email", "preco_especial_metro", "preco_especial_dtf_uv", "saldo_credito", "metros_saldo", "observacoes",
+            "razao_social", "inscricao_estadual", "inscricao_municipal", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "codigo_ibge",
+        ]
         labels = {
             "nome": "Nome do Cliente / Empresa",
             "telefone": "WhatsApp / Telefone",
@@ -62,7 +65,28 @@ class ClienteForm(forms.ModelForm):
         widgets = {
             "telefone": forms.TextInput(attrs={"data-whatsapp": "", "type": "tel", "inputmode": "tel", "autocomplete": "tel"}),
             "observacoes": forms.Textarea(attrs={"rows": 3}),
+            "cep": forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "postal-code"}),
+            "codigo_ibge": forms.TextInput(attrs={"inputmode": "numeric"}),
         }
+
+    # B1: CPF/CNPJ continua opcional, mas quando informado precisa ser válido (é o que vai na NFS-e).
+    def clean_cpf_cnpj(self):
+        from apps.payments.stone.services.normalizers import validate_document
+
+        value = (self.cleaned_data.get("cpf_cnpj") or "").strip()
+        if not value:
+            return None
+        validate_document(value)
+        return value
+
+    def clean_uf(self):
+        return (self.cleaned_data.get("uf") or "").strip().upper()
+
+    def clean_codigo_ibge(self):
+        value = (self.cleaned_data.get("codigo_ibge") or "").strip()
+        if value and (not value.isdigit() or len(value) != 7):
+            raise forms.ValidationError("O código IBGE tem 7 dígitos (Natal/RN = 2408102).")
+        return value
 
 
 class ClienteArquivoForm(forms.ModelForm):

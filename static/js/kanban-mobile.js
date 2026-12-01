@@ -132,6 +132,30 @@
       const open = filters.classList.toggle("is-collapsed") === false;
       toggle.setAttribute("aria-expanded", String(open));
     });
+    // Resumo dos filtros ativos ao lado do botão (o formulário começa recolhido).
+    const summary = document.querySelector("[data-filters-summary]");
+    if (summary) {
+      const items = [];
+      filters.querySelectorAll("label").forEach((label) => {
+        const field = label.querySelector("input, select");
+        if (!field || !field.name) return;
+        const name = (label.childNodes[0] && label.childNodes[0].textContent.trim()) || field.name;
+        if (field.tagName === "SELECT") {
+          const opt = field.selectedOptions[0];
+          if (!opt || field.selectedIndex === 0 || !field.value) return;
+          items.push([name, opt.textContent.trim()]);
+        } else if (field.value.trim()) {
+          items.push([name, field.value.trim()]);
+        }
+      });
+      summary.replaceChildren(...items.map(([k, v]) => {
+        const li = document.createElement("li");
+        const b = document.createElement("b");
+        b.textContent = `${k}:`;
+        li.append(b, ` ${v}`);
+        return li;
+      }));
+    }
   }
 
   board.querySelectorAll(".order-card").forEach(addMoveSelect);

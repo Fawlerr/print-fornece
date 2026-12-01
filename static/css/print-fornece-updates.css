@@ -950,3 +950,77 @@ label.required {
 @media (prefers-reduced-motion: reduce) { .order-card.is-live-updated { animation: none; } }
 .pf-dialog label { display: block; }
 .pf-dialog label textarea { display: block; margin-top: 6px; }
+
+/* ===== B3 — Cancelamento livre e atalho no card ===== */
+.kanban-card-action--danger { color: var(--st-cancelado-fg); border-color: color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); background: var(--st-cancelado-bg); cursor: pointer; }
+.kanban-card-action--danger:hover { background: var(--st-cancelado-bg); filter: brightness(0.97); }
+button.kanban-card-action { font-family: inherit; }
+.cancel-free-note { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line-strong); }
+.cancel-dialog-error { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); font-weight: 600; }
+.cancel-dialog-error a { color: inherit; text-decoration: underline; }
+
+/* ===== B2 — Avisar pedido pronto ===== */
+.order-card-ready-row { margin: 0 0 6px; }
+.kanban-notify-ready-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; font: inherit; font-size: 0.74rem; font-weight: 800; color: var(--st-pronto-fg, var(--brand-text)); background: var(--st-pronto-bg, var(--brand-soft)); border: 1px solid color-mix(in srgb, var(--st-pronto-fg, var(--brand)) 55%, transparent); cursor: pointer; white-space: nowrap; overflow: hidden; }
+.kanban-notify-ready-btn:disabled { opacity: 0.6; cursor: progress; }
+@media (max-width: 767px) { .kanban-notify-ready-btn { height: 44px; font-size: 0.85rem; } }
+.badge-ready-notified, .badge-ready-not-notified { display: inline-flex; align-items: center; gap: 3px; font-size: 0.72rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.badge-ready-notified { background: var(--brand-soft); color: var(--brand-text); border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); }
+.badge-ready-not-notified { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); border: 1px solid color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); }
+.kanban-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom) + var(--mobile-nav-height, 0px)); transform: translateX(-50%); z-index: 1000; width: min(460px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); box-shadow: 0 10px 30px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 10px; }
+.kanban-toast p { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.kanban-toast__actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.kanban-toast__actions .btn { min-height: 40px; }
+@media (max-width: 767px) { .kanban-toast { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+
+/* ===== B4/B5 — Rankings da equipe ===== */
+.ranking-stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.ranking-stats .stat-card small { display: block; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+.ranking-stats .stat-card strong { font-size: 1.4rem; color: var(--text); }
+.ranking-card { margin-bottom: 20px; }
+.ranking-table td, .ranking-table th { vertical-align: middle; }
+.ranking-table .num { text-align: right; white-space: nowrap; }
+.ranking-table .num small { color: var(--muted); }
+.ranking-table tr.is-selected { background: var(--brand-soft); }
+.rank-col { width: 64px; text-align: center; }
+.rank-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; border-radius: 50%; font-weight: 800; color: var(--muted); }
+.rank-badge--1 { background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); border: 1px solid var(--st-aguardando-fg); }
+.rank-badge--2 { background: var(--surface-3); color: var(--text); border: 1px solid var(--line-strong); }
+.rank-badge--3 { background: var(--st-producao-bg); color: var(--st-producao-fg); border: 1px solid var(--st-producao-fg); }
+.rank-bar { margin-top: 6px; height: 6px; max-width: 220px; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
+.rank-bar span { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
+.report-rule-note { font-size: 0.85rem; color: var(--muted); }
+.ranking-sort { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ranking-sort a { min-height: 40px; display: inline-flex; align-items: center; }
+
+/* ===== B1 — NFS-e ===== */
+.badge-nfse { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 8px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; color: var(--text); background: var(--surface-3); border: 1px solid var(--line-strong); text-decoration: none; }
+.badge-nfse--ok { color: var(--st-confirmado-fg); background: var(--st-confirmado-bg); border-color: color-mix(in srgb, var(--st-confirmado-fg) 55%, transparent); }
+.badge-nfse--error { color: var(--st-cancelado-fg); background: var(--st-cancelado-bg); border-color: color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); }
+.badge-nfse--warn { color: var(--st-aguardando-fg); background: var(--st-aguardando-bg); border-color: color-mix(in srgb, var(--st-aguardando-fg) 55%, transparent); }
+@media (pointer: coarse) { .badge-nfse { min-height: 36px; } }
+.nfse-section { margin-bottom: 20px; }
+.nfse-section h2 { display: flex; align-items: center; gap: 8px; }
+.nfse-doc { border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface-2); }
+.nfse-doc--old { opacity: 0.8; }
+.nfse-doc__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nfse-doc__data { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 10px 0; }
+.nfse-doc__data dt { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+.nfse-doc__data dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.nfse-doc__key { grid-column: 1 / -1; }
+.nfse-homolog { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); font-weight: 800; font-size: 0.8rem; }
+.nfse-status--autorizada { background: var(--st-confirmado-bg); color: var(--st-confirmado-fg); }
+.nfse-status--rejeitada, .nfse-status--erro { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); }
+.nfse-status--cancelada { background: var(--surface-3); color: var(--muted); }
+.nfse-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.nfse-actions form { margin: 0; }
+.nfse-actions .btn, .nfse-emit .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.nfse-emit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.nfse-alert { margin: 8px 0; padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; }
+.nfse-alert--error { background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); }
+.nfse-alert--warn { background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); }
+.nfse-alert a { color: inherit; text-decoration: underline; }
+.nfse-events { margin-top: 10px; font-size: 0.85rem; }
+.nfse-events ul { margin: 6px 0 0; padding-left: 18px; }
+.cancel-nfse-option { display: flex !important; flex-direction: row !important; gap: 8px; align-items: flex-start; font-weight: 600; padding: 8px 10px; border-radius: 8px; background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); }
+.cancel-nfse-option input { width: 22px; height: 22px; min-height: 0; flex: none; }

@@ -13,6 +13,7 @@ from apps.production.services import MAX_CANCEL_ATTEMPTS
 from .forms import (
     BusinessHoursSettingsForm,
     CancellationPinForm,
+    FiscalSettingsForm,
     PaymentLinkSettingsForm,
     ReceiptPrintSettingsForm,
     ShirtDiscountSettingsForm,
@@ -30,6 +31,7 @@ SECTION_FORMS = {
     "impressao": ReceiptPrintSettingsForm,
     "link_pagamento": PaymentLinkSettingsForm,
     "cancelamento": CancellationPinForm,
+    "nota_fiscal": FiscalSettingsForm,
 }
 
 
@@ -84,4 +86,15 @@ def settings_view(request):
         "forms": forms,
         "business_hours_text": get_business_hours(config).describe(),
         "max_cancel_attempts": MAX_CANCEL_ATTEMPTS,
+        "nfse_certificate": _nfse_certificate(),
     })
+
+
+def _nfse_certificate():
+    """B1: titular e validade do certificado A1 (nunca o conteúdo) para o aviso de vencimento."""
+    from apps.fiscal.certificado import certificate_info
+
+    try:
+        return certificate_info()
+    except Exception:  # noqa: BLE001 — tela de configurações nunca quebra por causa do cofre
+        return None

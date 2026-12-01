@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Ranking da Equipe | Print Fornece{% endblock %}
-{% block page_heading %}Ranking de Vendas da Equipe{% endblock %}
+{% block page_heading %}Ranking da Equipe{% endblock %}
 
 {% block content %}
   {% include "reports/_report_tabs.html" %}
@@ -9,110 +9,64 @@
   <div class="section-heading">
     <div>
       <h2>Desempenho de Vendas por Atendente</h2>
-      <p>Ranking de vendas geradas e pedidos atendidos no período <strong>{{ period.label }}</strong>.</p>
+      <p>Contando pedidos pelo responsável, criados no período <strong>{{ period.label }}</strong>. Ordenado por
+        <strong>{% if order_by == 'volume' %}volume de vendas (R$){% else %}quantidade de pedidos{% endif %}</strong>.</p>
+    </div>
+    <div class="segmented no-print" role="group" aria-label="Ordenação do ranking">
+      <a href="?{{ period.querystring }}&order_by=quantidade"{% if order_by == 'quantidade' %} class="is-active" aria-current="true"{% endif %}><i class="fa-solid fa-list-ol" aria-hidden="true"></i> Por quantidade</a>
+      <a href="?{{ period.querystring }}&order_by=volume"{% if order_by == 'volume' %} class="is-active" aria-current="true"{% endif %}><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Por volume (R$)</a>
     </div>
   </div>
 
   {% include "reports/_period_filter.html" %}
 
-  <!-- Cards de Resumo / KPIs -->
-  <div class="grid stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
-    <div class="stat-card" style="border-left: 4px solid var(--brand);">
-      <small style="color: var(--muted); font-size: 0.8rem; text-transform: uppercase;">Volume Total Vendido</small>
-      <strong style="font-size: 1.6rem; color: var(--brand-text);">R$ {{ grand_sales|floatformat:2 }}</strong>
-    </div>
-    <div class="stat-card" style="border-left: 4px solid var(--st-novo-fg);">
-      <small style="color: var(--muted); font-size: 0.8rem; text-transform: uppercase;">Total de Pedidos Gerados</small>
-      <strong style="font-size: 1.6rem; color: var(--st-novo-fg);">{{ grand_orders }}</strong>
-    </div>
-    <div class="stat-card" style="border-left: 4px solid var(--st-aguardando-fg);">
-      <small style="color: var(--muted); font-size: 0.8rem; text-transform: uppercase;">Colaboradores Ativos</small>
-      <strong style="font-size: 1.6rem; color: var(--st-aguardando-fg);">{{ team_rows|length }}</strong>
-    </div>
+  <div class="grid stats-grid ranking-stats">
+    <div class="stat-card"><small>Pedidos criados</small><strong>{{ grand_orders }}</strong></div>
+    <div class="stat-card"><small>Entregues no período</small><strong>{{ grand_delivered }}</strong></div>
+    <div class="stat-card"><small>Cancelados</small><strong>{{ grand_cancelled }}</strong></div>
+    <div class="stat-card"><small>Volume total vendido</small><strong>R$ {{ grand_sales|floatformat:2 }}</strong></div>
   </div>
 
-  <!-- Tabela de Ranking da Equipe -->
-  <section class="card card-pad" style="background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25);">
+  <section class="card card-pad ranking-card">
     <div class="table-wrap">
-      <table class="data-table" style="width: 100%; border-collapse: collapse;">
+      <table class="data-table ranking-table">
         <thead>
-          <tr style="border-bottom: 2px solid var(--line); text-align: left;">
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); width: 60px; text-align: center;">Posição</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text);">Atendente / Vendedor</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); text-align: right;">Volume Total (R$)</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); text-align: right;">Valor Pago (R$)</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); text-align: right;">Qtd. Pedidos</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); text-align: right;">Ticket Médio (R$)</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); text-align: right;">Metros DTF (m)</th>
-            <th style="padding: 12px 14px; font-weight: 700; color: var(--text); text-align: right;">Participação</th>
+          <tr>
+            <th scope="col" class="rank-col">Posição</th>
+            <th scope="col">Atendente / Vendedor</th>
+            <th scope="col" class="num">Pedidos criados</th>
+            <th scope="col" class="num">Entregues no período</th>
+            <th scope="col" class="num">Cancelados</th>
+            <th scope="col" class="num">Volume Total (R$)</th>
+            <th scope="col" class="num">Valor Pago (R$)</th>
+            <th scope="col" class="num">Ticket Médio (R$)</th>
+            <th scope="col" class="num">Metros DTF (m)</th>
+            <th scope="col" class="num">Participação</th>
           </tr>
         </thead>
         <tbody>
           {% for r in team_rows %}
-            <tr style="border-bottom: 1px solid var(--line); transition: background 0.15s ease;">
-              <td style="padding: 12px 14px; text-align: center;">
-                {% if r.rank == 1 %}
-                  <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--st-aguardando-bg); color: var(--st-aguardando-fg); font-weight: 800; border: 1px solid var(--st-aguardando-fg);">
-                    <i class="fa-solid fa-crown"></i>
-                  </span>
-                {% elif r.rank == 2 %}
-                  <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-3); color: var(--text); font-weight: 800; border: 1px solid var(--line-strong);">
-                    2º
-                  </span>
-                {% elif r.rank == 3 %}
-                  <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--st-producao-bg); color: var(--st-producao-fg); font-weight: 800; border: 1px solid var(--st-producao-fg);">
-                    3º
-                  </span>
-                {% else %}
-                  <span style="color: var(--muted); font-weight: 700; font-size: 0.9rem;">{{ r.rank }}º</span>
-                {% endif %}
+            <tr>
+              <td class="rank-col">{% include "reports/_rank_badge.html" with rank=r.rank %}</td>
+              <td>
+                <strong>{{ r.name }}</strong><br><small class="text-muted">{{ r.role_display }}</small>
+                <div class="rank-bar" aria-hidden="true"><span style="width: {{ r.bar|floatformat:0 }}%"></span></div>
               </td>
-              <td style="padding: 12px 14px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="width: 32px; height: 32px; border-radius: 50%; background: var(--st-novo-bg); color: var(--st-novo-fg); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem;">
-                    {{ r.name|slice:":1"|upper }}
-                  </span>
-                  <div>
-                    <strong style="color: var(--text); font-size: 0.95rem; display: block;">{{ r.name }}</strong>
-                    <small style="color: var(--muted);">{{ r.role_display }}</small>
-                  </div>
-                </div>
-              </td>
-              <td style="padding: 12px 14px; text-align: right; font-weight: 700; color: var(--brand-text); font-size: 1.05rem;">
-                R$ {{ r.total_sales|floatformat:2 }}
-              </td>
-              <td style="padding: 12px 14px; text-align: right; color: var(--brand-text); font-weight: 600;">
-                R$ {{ r.total_paid|floatformat:2 }}
-              </td>
-              <td style="padding: 12px 14px; text-align: right; color: var(--text); font-weight: 600;">
-                {{ r.orders_count }}
-              </td>
-              <td style="padding: 12px 14px; text-align: right; color: var(--text);">
-                R$ {{ r.avg_ticket|floatformat:2 }}
-              </td>
-              <td style="padding: 12px 14px; text-align: right; color: var(--st-novo-fg); font-weight: 600;">
-                {{ r.total_meters|floatformat:2 }} m
-              </td>
-              <td style="padding: 12px 14px; text-align: right;">
-                <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
-                  <div style="width: 70px; height: 8px; background: var(--surface-3); border-radius: 4px; overflow: hidden;">
-                    <div style="height: 100%; width: {{ r.share_percentage|floatformat:0 }}%; background: var(--brand); border-radius: 4px;"></div>
-                  </div>
-                  <span style="color: var(--text); font-size: 0.85rem; font-weight: 600; min-width: 40px;">
-                    {{ r.share_percentage|floatformat:1 }}%
-                  </span>
-                </div>
-              </td>
+              <td class="num"><strong>{{ r.orders_count }}</strong></td>
+              <td class="num">{{ r.delivered_count }}</td>
+              <td class="num">{{ r.cancelled_count }}</td>
+              <td class="num">R$ {{ r.total_sales|floatformat:2 }}</td>
+              <td class="num">R$ {{ r.total_paid|floatformat:2 }}</td>
+              <td class="num">R$ {{ r.avg_ticket|floatformat:2 }}</td>
+              <td class="num">{{ r.total_meters|floatformat:2 }} m</td>
+              <td class="num">{{ r.share_percentage|floatformat:1 }}%</td>
             </tr>
           {% empty %}
-            <tr>
-              <td colspan="8" style="padding: 30px; text-align: center; color: var(--muted);">
-                Nenhum pedido registrado no período selecionado.
-              </td>
-            </tr>
+            <tr><td colspan="10" class="empty-state">Nenhum pedido registrado no período selecionado.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </section>
+  <p class="report-rule-note">Os funcionários veem uma versão deste ranking só com posição, quantidade de pedidos e metros, sem valores em R$.</p>
 {% endblock %}

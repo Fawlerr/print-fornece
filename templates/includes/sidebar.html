@@ -3,6 +3,15 @@
   <div class="brand">
     <img class="brand-logo brand-logo--dark" src="{% static 'logo.png' %}" alt="Print Fornece">
     <img class="brand-logo brand-logo--light" src="{% static 'logo_receipt.png' %}" alt="Print Fornece">
+    <img class="brand-mark" src="{% static 'icons/icon-192.png' %}" alt="Print Fornece" width="36" height="36">
+    <div class="sidebar-tools">
+      <button class="sidebar-tool-btn" type="button" data-sidebar-collapse aria-controls="sidebar" aria-expanded="true" aria-label="Recolher menu (Ctrl + B)" title="Recolher menu (Ctrl + B)">
+        <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
+      </button>
+      <button class="sidebar-tool-btn" type="button" data-sidebar-hide aria-controls="sidebar" aria-label="Esconder menu" title="Esconder menu">
+        <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+      </button>
+    </div>
     <button class="icon-button mobile-only" type="button" data-menu-close aria-label="Fechar menu">
       <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>

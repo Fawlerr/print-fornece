@@ -1,0 +1,14 @@
+<label for="filtro-material">Tipo de material
+  <select id="filtro-material" name="material_type">
+    <option value="">Todos (Têxtil + UV)</option>
+    <option value="dtf_textil"{% if material_type == "dtf_textil" %} selected{% endif %}>DTF Têxtil</option>
+    <option value="dtf_uv"{% if material_type == "dtf_uv" %} selected{% endif %}>DTF UV Rígidos</option>
+  </select>
+</label>
+<label for="filtro-ordenar">Ordenar por
+  <select id="filtro-ordenar" name="ordenar">
+    {% for value, label in sort_options %}
+      <option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</label>

@@ -10,3 +10,5 @@ pypdfium2>=5.0.0
 qrcode[pil]>=8.0,<9
 openpyxl>=3.1,<4
 cryptography>=44,<47
+# B1 — XML da NFS-e Nacional (DPS/eventos), C14N para a assinatura XMLDSig e validação no XSD oficial
+lxml>=5.3,<7

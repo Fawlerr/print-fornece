@@ -11,4 +11,5 @@ DATABASES = {  # SQLite is intentionally limited to local development/tests, nev
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 STORAGES["staticfiles"] = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}  # noqa: F405
-
+# B1: em desenvolvimento e nos testes a NFS-e usa o provedor falso (não fala com o governo).
+FISCAL_PROVIDER = os.environ.get("FISCAL_PROVIDER", "fake")  # noqa: F405

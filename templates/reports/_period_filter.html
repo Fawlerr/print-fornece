@@ -3,6 +3,7 @@
   Parâmetros opcionais do include:
     extra_filters_template — template com campos extras do relatório (ficam no mesmo formulário)
     hide_compare — oculta a opção de comparar
+    hide_exports — oculta os botões de exportação (ex.: ranking dos funcionários, B4)
 {% endcomment %}
 <section class="period-filter card no-print" aria-labelledby="period-filter-title">
   <form method="get" class="period-filter__form">
@@ -51,12 +52,14 @@
       <button type="submit" name="periodo" value="personalizado" class="btn btn-primary">Aplicar</button>
     </div>
 
+    {% if not hide_exports %}
     <div class="period-filter__exports" role="group" aria-label="Exportar o relatório do período">
       <span>Exportar:</span>
       <button type="submit" name="export" value="csv" class="btn btn-secondary btn-small"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> CSV</button>
       <button type="submit" name="export" value="xlsx" class="btn btn-secondary btn-small"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Excel</button>
       <button type="submit" name="export" value="pdf" class="btn btn-secondary btn-small"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF</button>
     </div>
+    {% endif %}
   </form>
 </section>
 {% include "reports/_period_compare.html" %}

@@ -1,0 +1,70 @@
+/* ==========================================================================
+   Print Fornece — Tela da Produção (Kanban), EM VOLTA dos cards.
+   O visual do card e da coluna fica em kanban-card.css (aprovado pelo dono).
+   Aqui: filtros recolhíveis, rolagem horizontal com "snap" e título da coluna
+   fixo ao rolar a coluna (computador).
+   ========================================================================== */
+
+/* ---------- Filtros: recolhíveis também no computador ---------- */
+.kanban-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  margin-bottom: var(--space-3, 12px);
+}
+.kanban-page .btn.kanban-filters-toggle { display: inline-flex !important; min-height: 40px; }
+.kanban-page form.filters.is-collapsed { display: none !important; }
+.kanban-filters-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.kanban-filters-summary li {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; padding: 2px 10px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line-strong);
+  color: var(--text); font-size: 13px;
+}
+.kanban-filters-summary li b { font-weight: 700; color: var(--muted); }
+.kanban-filters-clear { font-size: 13px; color: var(--brand-text); text-decoration: underline; text-underline-offset: 2px; }
+
+@media (min-width: 768px) {
+  .kanban-page form.filters { padding: 14px 16px; gap: 10px 12px; margin-bottom: 16px; }
+  .kanban-page form.filters label { font-size: 12px; min-width: 140px; }
+  .kanban-page form.filters input,
+  .kanban-page form.filters select { min-height: 38px; font-size: 14px; padding: 6px 10px; }
+  .kanban-page form.filters .btn { min-height: 38px; }
+}
+
+/* ---------- Quadro: rolagem horizontal suave com "snap" ---------- */
+.kanban-page .kanban {
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scroll-padding-left: 2px;
+}
+.kanban-page .kanban-column { scroll-snap-align: start; }
+
+/* ---------- Computador: cada coluna rola sozinha, título fixo ---------- */
+@media (min-width: 1024px) {
+  .kanban-page .kanban:not(.is-tabbed),
+  .kanban-page .kanban.is-tabbed { align-items: start; }
+  .kanban-page .kanban-column {
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .kanban-page .kanban-title {
+    position: sticky;
+    top: -10px;
+    z-index: 2;
+    margin-top: -10px !important;
+    margin-bottom: 0 !important;
+    padding-top: 10px;
+    padding-bottom: 6px;
+    background: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kanban-page .kanban { scroll-behavior: auto; }
+}

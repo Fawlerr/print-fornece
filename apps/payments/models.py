@@ -27,6 +27,19 @@ class Cliente(models.Model):
     metros_saldo = models.DecimalField("saldo em metros do pacote", max_digits=10, decimal_places=2, default=0, help_text="Metros contratados no Plano de Volume")
     observacoes = models.TextField("observações do cliente", blank=True, default="")
     stone_customer_id = models.CharField("ID do Cliente Stone", max_length=100, null=True, blank=True, db_index=True)
+    # B1 — dados do tomador para a NFS-e (todos opcionais; só o CPF/CNPJ é exigido para emitir)
+    razao_social = models.CharField("razão social", max_length=150, blank=True, default="")
+    inscricao_estadual = models.CharField("inscrição estadual", max_length=20, blank=True, default="")
+    inscricao_municipal = models.CharField("inscrição municipal", max_length=15, blank=True, default="")
+    cep = models.CharField("CEP", max_length=9, blank=True, default="")
+    logradouro = models.CharField("logradouro", max_length=255, blank=True, default="")
+    numero = models.CharField("número", max_length=60, blank=True, default="")
+    complemento = models.CharField("complemento", max_length=156, blank=True, default="")
+    bairro = models.CharField("bairro", max_length=60, blank=True, default="")
+    cidade = models.CharField("cidade", max_length=80, blank=True, default="")
+    uf = models.CharField("UF", max_length=2, blank=True, default="")
+    codigo_ibge = models.CharField("código IBGE da cidade", max_length=7, blank=True, default="",
+                                   help_text="Natal/RN = 2408102. Necessário para enviar o endereço na NFS-e.")
     created_at = models.DateTimeField("criado em", auto_now_add=True)
     updated_at = models.DateTimeField("atualizado em", auto_now=True)
 
@@ -40,6 +53,16 @@ class Cliente(models.Model):
 
     def __str__(self) -> str:
         return self.nome
+
+    @property
+    def endereco_completo_nfse(self) -> bool:
+        """B1: endereço só vai na NFS-e quando está completo (o XSD exige todos estes campos juntos)."""
+        import re
+
+        return bool(
+            len(re.sub(r"\D", "", self.cep or "")) == 8 and len((self.codigo_ibge or "").strip()) == 7
+            and self.logradouro.strip() and self.numero.strip() and self.bairro.strip()
+        )
 
     @property
     def cpf_cnpj_mascarado(self) -> str:

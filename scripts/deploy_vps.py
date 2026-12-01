@@ -86,6 +86,16 @@ def main():
     crontab -l | grep 'print-fornece'
     """)
 
+    # B1 (opcional): consulta/reenvia NFS-e pendentes a cada 5 minutos
+    log("Configuring NFS-e pending check cron job (every 5 minutes)...")
+    nfse_cmd = "*/5 * * * * cd /var/www/print-fornece && docker compose exec -T app python manage.py consultar_nfse_pendentes >> /var/log/print-fornece-nfse.log 2>&1"
+    execute_remote(ssh, f"""
+    crontab -l 2>/dev/null | grep -v 'print-fornece.*consultar_nfse_pendentes' > /tmp/cron_pf || true
+    echo "{nfse_cmd}" >> /tmp/cron_pf
+    crontab /tmp/cron_pf
+    rm -f /tmp/cron_pf
+    """)
+
     # Test initial backup execution
     log("Testing backup command in production container...")
     execute_remote(ssh, f"cd {main_dir} && docker compose exec -T app python manage.py backup --trigger=automatic")

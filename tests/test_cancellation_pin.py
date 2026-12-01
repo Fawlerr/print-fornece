@@ -1,4 +1,9 @@
-"""A5 — senha (PIN de gerente) obrigatória para cancelar pedidos."""
+"""A5 — senha (PIN de gerente) para cancelar pedidos.
+
+Desde o B3 a senha só é exigida a partir de "Pagamento confirmado" (ou com valor recebido);
+por isso o pedido destes testes nasce em "Pagamento confirmado". O cancelamento livre
+de Novo/Aguardando está em ``tests/test_b3_cancelamento.py``.
+"""
 from __future__ import annotations
 
 from decimal import Decimal
@@ -21,7 +26,7 @@ class CancellationPinTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(email="admin@example.com", name="Gerente", password="strong-password", role=User.Role.ADMINISTRATOR)
         self.employee = User.objects.create_user(email="func@example.com", name="Ana", password="strong-password", role=User.Role.EMPLOYEE)
-        self.order = Order.objects.create(number="0700", client_name="Cliente", client_whatsapp="84999999999", total_amount=Decimal("50"), created_by=self.admin)
+        self.order = Order.objects.create(number="0700", client_name="Cliente", client_whatsapp="84999999999", total_amount=Decimal("50"), created_by=self.admin, stage=Order.Stage.PAYMENT_CONFIRMED)
         config = BusinessSettings.load()
         config.set_cancellation_pin(PIN, actor=self.admin)
         config.save()

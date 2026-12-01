@@ -91,4 +91,14 @@ class ChavesView(LoginRequiredMixin, DevRequiredMixin, View):
             "ambiente_stone": cofre.ambiente_stone(),
             "stone_em_producao": cofre.stone_em_producao(),
             "chave_mestra_propria": bool((getattr(settings, "INTEGRACOES_CHAVE_MESTRA", "") or "").strip()),
+            "nfse_certificate": _nfse_certificate(),
         }
+
+
+def _nfse_certificate():
+    from apps.fiscal.certificado import certificate_info
+
+    try:
+        return certificate_info()
+    except Exception:  # noqa: BLE001
+        return None

@@ -1,0 +1,525 @@
+/* ==========================================================================
+   Print Fornece — Visual do card e das colunas do Kanban (Produção)
+
+   VISUAL APROVADO PELO DONO. NÃO ALTERAR SEM PEDIDO EXPLÍCITO.
+
+   Restaurado do commit 70e07e3 (último estado aprovado, antes do rebranding
+   de 12–13/11/2026). Este arquivo é carregado por ÚLTIMO em base.html para
+   que nenhuma outra folha (tokens, componentes, repaginadas futuras) mude o
+   card. Os estilos inline de templates/production/_kanban_card.html também
+   fazem parte do visual aprovado.
+
+   Referência: docs/rebranding/antes/05-kanban--desktop-1280.png
+   ========================================================================== */
+
+/* ---------- Variáveis antigas, só dentro do quadro ---------- */
+/* O CSS legado usa --panel, --line, --green etc. Os tokens novos mudaram esses
+   valores; aqui o quadro volta a usar os valores aprovados. */
+.kanban {
+  --bg: #0b0d0c;
+  --panel: #151917;
+  --panel-2: #1b211e;
+  --line: #2a332d;
+  --green: #24d366;
+  --green-dark: #168a45;
+  --text: #f5f7f5;
+  --muted: #9da69f;
+  --red: #ef4444;
+  --yellow: #f5b942;
+  --blue: #60a5fa;
+  --card-radius: 12px;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text);
+}
+.kanban .kanban-title,
+.kanban .order-card h3,
+.kanban .order-number {
+  font-family: inherit;
+  font-stretch: normal;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* ---------- Coluna ---------- */
+.kanban-column {
+  min-height: 400px;
+  background: #101411;
+  border: 1px solid var(--line, #2a332d);
+  border-radius: 14px;
+  padding: 16px;
+}
+.kanban-page .kanban-column {
+  gap: 8px;
+  height: auto;
+  min-height: 0;
+  padding: 10px;
+}
+.kanban-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 3px 13px;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--text);
+}
+.kanban-page .kanban-title { margin: 0 1px 6px; }
+.kanban-title span:last-child {
+  font-size: 12px;
+  color: var(--muted);
+  background: #212922;
+  padding: 3px 7px;
+  border-radius: 99px;
+  font-family: inherit;
+}
+.kanban .empty-state {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 18px 10px;
+}
+
+/* Cores intercaladas por etapa / coluna */
+/* --stage-fg alimenta as abas do celular (kanban-mobile.js). */
+.kanban-column-novo { --stage-fg: #3b82f6; }
+.kanban-column-aguardando_pagamento { --stage-fg: #f59e0b; }
+.kanban-column-pagamento_confirmado { --stage-fg: #10b981; }
+.kanban-column-pre_impressao { --stage-fg: #a855f7; }
+.kanban-column-em_producao { --stage-fg: #06b6d4; }
+.kanban-column-pronto_retirada { --stage-fg: #22c55e; }
+.kanban-column-entregue { --stage-fg: #64748b; }
+.kanban-column[data-stage="novo"],
+.kanban-column.kanban-column-novo {
+  border-top: 4px solid #3b82f6 !important;
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="novo"] .kanban-title span:first-child { color: #60a5fa !important; font-weight: 800; }
+.kanban-column[data-stage="novo"] .kanban-title span:last-child { background: rgba(59, 130, 246, 0.18) !important; color: #93c5fd !important; border: 1px solid rgba(59, 130, 246, 0.35) !important; }
+
+.kanban-column[data-stage="aguardando_pagamento"],
+.kanban-column.kanban-column-aguardando_pagamento {
+  border-top: 4px solid #f59e0b !important;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="aguardando_pagamento"] .kanban-title span:first-child { color: #fbbf24 !important; font-weight: 800; }
+.kanban-column[data-stage="aguardando_pagamento"] .kanban-title span:last-child { background: rgba(245, 158, 11, 0.18) !important; color: #fde68a !important; border: 1px solid rgba(245, 158, 11, 0.35) !important; }
+
+.kanban-column[data-stage="pagamento_confirmado"],
+.kanban-column.kanban-column-pagamento_confirmado {
+  border-top: 4px solid #10b981 !important;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="pagamento_confirmado"] .kanban-title span:first-child { color: #34d399 !important; font-weight: 800; }
+.kanban-column[data-stage="pagamento_confirmado"] .kanban-title span:last-child { background: rgba(16, 185, 129, 0.18) !important; color: #a7f3d0 !important; border: 1px solid rgba(16, 185, 129, 0.35) !important; }
+
+.kanban-column[data-stage="pre_impressao"],
+.kanban-column.kanban-column-pre_impressao {
+  border-top: 4px solid #a855f7 !important;
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="pre_impressao"] .kanban-title span:first-child { color: #c084fc !important; font-weight: 800; }
+.kanban-column[data-stage="pre_impressao"] .kanban-title span:last-child { background: rgba(168, 85, 247, 0.18) !important; color: #e9d5ff !important; border: 1px solid rgba(168, 85, 247, 0.35) !important; }
+
+.kanban-column[data-stage="em_producao"],
+.kanban-column.kanban-column-em_producao {
+  border-top: 4px solid #06b6d4 !important;
+  background: linear-gradient(180deg, rgba(6, 182, 212, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="em_producao"] .kanban-title span:first-child { color: #22d3ee !important; font-weight: 800; }
+.kanban-column[data-stage="em_producao"] .kanban-title span:last-child { background: rgba(6, 182, 212, 0.18) !important; color: #a5f3fc !important; border: 1px solid rgba(6, 182, 212, 0.35) !important; }
+
+.kanban-column[data-stage="pronto_retirada"],
+.kanban-column.kanban-column-pronto_retirada {
+  border-top: 4px solid #22c55e !important;
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="pronto_retirada"] .kanban-title span:first-child { color: #4ade80 !important; font-weight: 800; }
+.kanban-column[data-stage="pronto_retirada"] .kanban-title span:last-child { background: rgba(34, 197, 94, 0.18) !important; color: #bbf7d0 !important; border: 1px solid rgba(34, 197, 94, 0.35) !important; }
+
+.kanban-column[data-stage="entregue"],
+.kanban-column.kanban-column-entregue {
+  border-top: 4px solid #64748b !important;
+  background: linear-gradient(180deg, rgba(100, 116, 139, 0.07) 0%, rgba(16, 20, 17, 0.96) 180px) !important;
+}
+.kanban-column[data-stage="entregue"] .kanban-title span:first-child { color: #94a3b8 !important; font-weight: 800; }
+.kanban-column[data-stage="entregue"] .kanban-title span:last-child { background: rgba(100, 116, 139, 0.18) !important; color: #cbd5e1 !important; border: 1px solid rgba(100, 116, 139, 0.35) !important; }
+
+/* ---------- Card ---------- */
+.order-card {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid #2d3830;
+  border-left: 4px solid #475569;
+  box-shadow: none;
+  color: var(--text);
+  cursor: grab;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.order-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.kanban-page .order-card {
+  gap: 6px;
+  min-height: 73px;
+  padding: 8px 9px;
+}
+.kanban-page .order-card:hover { transform: none; }
+.order-card.is-late { border-left: 3px solid var(--red); }
+.order-card.dragging { opacity: .5; }
+.order-card h3 { font-size: 15px; margin: 8px 0 4px; }
+.kanban-page .order-card h3 {
+  font-size: 12px;
+  line-height: 1.2;
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+}
+.kanban-page .order-card h3 a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font-weight: 700;
+}
+.order-card p { margin: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.order-number { font-size: 12px; color: var(--green); font-weight: 800; }
+
+/* Cores por etapa */
+.order-card.stage-novo {
+  border-left-color: #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.04) 0%, rgba(15, 23, 42, 0.8) 100%);
+}
+.order-card.stage-novo:hover { border-color: rgba(56, 189, 248, 0.4); border-left-color: #38bdf8 !important; }
+
+.order-card.stage-aguardando_pagamento {
+  border-left-color: #f59e0b !important;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.04) 0%, rgba(15, 23, 42, 0.8) 100%);
+}
+.order-card.stage-aguardando_pagamento:hover { border-color: rgba(245, 158, 11, 0.4); border-left-color: #f59e0b !important; }
+
+.order-card.stage-pagamento_confirmado {
+  border-left-color: #10b981 !important;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.04) 0%, rgba(15, 23, 42, 0.8) 100%);
+}
+.order-card.stage-pagamento_confirmado:hover { border-color: rgba(16, 185, 129, 0.4); border-left-color: #10b981 !important; }
+
+.order-card.stage-pre_impressao {
+  border-left-color: #a855f7 !important;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.04) 0%, rgba(15, 23, 42, 0.8) 100%);
+}
+.order-card.stage-pre_impressao:hover { border-color: rgba(168, 85, 247, 0.4); border-left-color: #a855f7 !important; }
+
+.order-card.stage-em_producao,
+.order-card.stage-producao {
+  border-left-color: #06b6d4 !important;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.04) 0%, rgba(15, 23, 42, 0.8) 100%);
+}
+.order-card.stage-em_producao:hover,
+.order-card.stage-producao:hover { border-color: rgba(6, 182, 212, 0.4); border-left-color: #06b6d4 !important; }
+
+.order-card.stage-pronto_retirada,
+.order-card.stage-pronto {
+  border-left-color: #22c55e !important;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.06) 0%, rgba(15, 23, 42, 0.8) 100%);
+}
+.order-card.stage-pronto_retirada:hover,
+.order-card.stage-pronto:hover { border-color: rgba(34, 197, 94, 0.4); border-left-color: #22c55e !important; }
+
+.order-card.stage-entregue { border-left-color: #64748b !important; opacity: 0.9; }
+.order-card.stage-cancelado { border-left-color: #ef4444 !important; opacity: 0.75; }
+
+/* ---------- Selos ---------- */
+.order-card .badge {
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  line-height: 1;
+  padding: 6px 8px;
+  border-radius: 99px;
+  background: #2d3630;
+  color: var(--text);
+  border: 0;
+}
+.kanban-page .order-card .badge { font-size: 11px; padding: 5px 7px; }
+.order-card .badge-pago { background: rgba(36, 211, 102, .14); color: #86f5ac; }
+.order-card .badge-nao_pago { background: rgba(239, 68, 68, .14); color: #ffaaa8; }
+.order-card .badge-material-uv {
+  background: rgba(168, 85, 247, 0.22) !important;
+  color: #c084fc !important;
+  border: 1px solid rgba(168, 85, 247, 0.5) !important;
+  font-weight: 800 !important;
+  text-shadow: 0 0 8px rgba(168, 85, 247, 0.3);
+}
+.order-card .badge-avisado {
+  background: rgba(37, 211, 102, 0.16) !important;
+  color: #25D366 !important;
+  border: 1px solid rgba(37, 211, 102, 0.35) !important;
+  font-weight: 700 !important;
+}
+.order-card .badge-shirt-discount {
+  display: inline-flex; align-items: center; gap: 4px; width: fit-content;
+  font-size: 0.70rem; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+  background: rgba(250, 204, 21, 0.14); color: #fde68a; border: 1px solid rgba(250, 204, 21, 0.4);
+}
+.order-card .approved-seal {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 4px 10px;
+  border-radius: 6px; background: #16a34a; color: #fff; font-family: inherit;
+  font-size: 0.78rem; letter-spacing: 0.02em;
+}
+.order-card .approved-seal strong { font-weight: 800; }
+.order-card .approved-seal time { font-weight: 600; opacity: 0.95; }
+.order-card .late { font-size: 12px; color: #ff9b9b; font-weight: 700; }
+
+/* ---------- Botões do card ---------- */
+/* Referência de tamanho, borda e cor: "Reimprimir nota" do card aprovado. */
+.kanban-print-receipt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  padding: 3px 8px;
+  border-radius: 5px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+.kanban-print-receipt-btn:hover {
+  background: rgba(56, 189, 248, 0.25) !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(56, 189, 248, 0.3);
+}
+.kanban-print-receipt-btn i { font-size: 0.74rem; }
+
+.kanban-quick-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+.kanban-quick-download:hover {
+  background: rgba(56, 189, 248, 0.25);
+  color: #7dd3fc;
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+/* Botões e selos acrescentados depois (NFS-e, Avisar, Cancelar, Conversa,
+   Link cartão), no mesmo padrão do "Reimprimir nota" e do "Pagar". */
+.order-card .kanban-card-action,
+.order-card .badge-nfse,
+.order-card .badge-ready-notified,
+.order-card .badge-ready-not-notified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.70rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+}
+.order-card .kanban-card-action {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.order-card .kanban-card-action:hover { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; }
+.order-card .kanban-card-action--danger {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+.order-card .kanban-card-action--danger:hover { background: rgba(239, 68, 68, 0.25); color: #fca5a5; filter: none; }
+.order-card .badge-nfse { cursor: default; color: #e2e8f0; background: rgba(148, 163, 184, 0.18); border: 1px solid rgba(148, 163, 184, 0.35); }
+.order-card a.badge-nfse { cursor: pointer; }
+.order-card .badge-nfse--ok { color: #34d399; background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); }
+.order-card .badge-nfse--error { color: #f87171; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); }
+.order-card .badge-nfse--warn { color: #fbbf24; background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.5); }
+.order-card .badge-ready-notified { cursor: default; color: #25D366; background: rgba(37, 211, 102, 0.16); border: 1px solid rgba(37, 211, 102, 0.35); font-weight: 700; }
+.order-card .badge-ready-not-notified { cursor: default; color: #f87171; background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(239, 68, 68, 0.45); font-weight: 700; }
+.order-card .kanban-notify-ready-btn {
+  font-family: inherit;
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  border-radius: 6px;
+}
+.order-card .kanban-notify-ready-btn:hover { background: rgba(34, 197, 94, 0.25); }
+@media (pointer: coarse) {
+  .order-card .kanban-card-action,
+  .order-card .badge-nfse { min-height: 32px; }
+}
+
+/* ---------- Voltar / Avançar ---------- */
+.order-card-controls {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.kanban-page .order-card-controls {
+  display: flex !important;
+  grid-template-columns: none !important;
+}
+.kanban-stage-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 6px 12px !important;
+  height: 34px !important;
+  min-height: 0 !important;
+  width: auto !important;
+  min-width: 72px !important;
+  border-radius: 6px !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  background: #1e2621 !important;
+  color: var(--text) !important;
+  border: 1px solid #324036 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.kanban-stage-button:hover,
+.kanban-stage-button:focus-visible { border-color: var(--green) !important; color: var(--green) !important; }
+.kanban-stage-button-next {
+  background: rgba(36, 211, 102, 0.18) !important;
+  color: #86f5ac !important;
+  border-color: rgba(36, 211, 102, 0.4) !important;
+}
+.kanban-stage-button-next:hover {
+  background: var(--green) !important;
+  color: #06210e !important;
+}
+
+/* "Mover para…": só no celular (no computador ficam Voltar/Avançar e o arrastar). */
+@media (min-width: 768px) {
+  .order-card .kanban-move-select { display: none !important; }
+}
+@media (max-width: 767px) {
+  .kanban-stage-button { height: 42px !important; }
+  .order-card .kanban-move-select { min-height: 42px !important; font-family: inherit; }
+}
+
+/* ==========================================================================
+   Tema claro (provisório, aguardando a resposta do dono — P2):
+   mesmas cores de cada etapa, em versão clara, com contraste AA.
+   ========================================================================== */
+[data-theme="light"] .kanban {
+  --panel: #ffffff;
+  --line: #dce1db;
+  --green: #15803d;
+  --text: #141a16;
+  --muted: #56615a;
+}
+[data-theme="light"] .kanban-column { background: #f4f6f4; }
+[data-theme="light"] .kanban-title span:last-child { background: #e6ebe6; }
+[data-theme="light"] .order-card { border-color: #dce1db; }
+[data-theme="light"] .order-card:hover { box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12); }
+[data-theme="light"] .order-card-controls { border-top-color: rgba(15, 23, 42, 0.1) !important; }
+
+[data-theme="light"] .kanban-column[data-stage="novo"] { background: linear-gradient(180deg, rgba(59, 130, 246, 0.10) 0%, #f4f6f4 180px) !important; }
+[data-theme="light"] .kanban-column[data-stage="aguardando_pagamento"] { background: linear-gradient(180deg, rgba(245, 158, 11, 0.12) 0%, #f4f6f4 180px) !important; }
+[data-theme="light"] .kanban-column[data-stage="pagamento_confirmado"] { background: linear-gradient(180deg, rgba(16, 185, 129, 0.10) 0%, #f4f6f4 180px) !important; }
+[data-theme="light"] .kanban-column[data-stage="pre_impressao"] { background: linear-gradient(180deg, rgba(168, 85, 247, 0.10) 0%, #f4f6f4 180px) !important; }
+[data-theme="light"] .kanban-column[data-stage="em_producao"] { background: linear-gradient(180deg, rgba(6, 182, 212, 0.10) 0%, #f4f6f4 180px) !important; }
+[data-theme="light"] .kanban-column[data-stage="pronto_retirada"] { background: linear-gradient(180deg, rgba(34, 197, 94, 0.10) 0%, #f4f6f4 180px) !important; }
+[data-theme="light"] .kanban-column[data-stage="entregue"] { background: linear-gradient(180deg, rgba(100, 116, 139, 0.10) 0%, #f4f6f4 180px) !important; }
+
+[data-theme="light"] .kanban-column[data-stage="novo"] .kanban-title span:first-child { color: #1d4ed8 !important; }
+[data-theme="light"] .kanban-column[data-stage="novo"] .kanban-title span:last-child { color: #1e40af !important; }
+[data-theme="light"] .kanban-column[data-stage="aguardando_pagamento"] .kanban-title span:first-child { color: #b45309 !important; }
+[data-theme="light"] .kanban-column[data-stage="aguardando_pagamento"] .kanban-title span:last-child { color: #92400e !important; }
+[data-theme="light"] .kanban-column[data-stage="pagamento_confirmado"] .kanban-title span:first-child { color: #047857 !important; }
+[data-theme="light"] .kanban-column[data-stage="pagamento_confirmado"] .kanban-title span:last-child { color: #065f46 !important; }
+[data-theme="light"] .kanban-column[data-stage="pre_impressao"] .kanban-title span:first-child { color: #7e22ce !important; }
+[data-theme="light"] .kanban-column[data-stage="pre_impressao"] .kanban-title span:last-child { color: #6b21a8 !important; }
+[data-theme="light"] .kanban-column[data-stage="em_producao"] .kanban-title span:first-child { color: #0e7490 !important; }
+[data-theme="light"] .kanban-column[data-stage="em_producao"] .kanban-title span:last-child { color: #155e75 !important; }
+[data-theme="light"] .kanban-column[data-stage="pronto_retirada"] .kanban-title span:first-child { color: #15803d !important; }
+[data-theme="light"] .kanban-column[data-stage="pronto_retirada"] .kanban-title span:last-child { color: #166534 !important; }
+[data-theme="light"] .kanban-column[data-stage="entregue"] .kanban-title span:first-child { color: #475569 !important; }
+[data-theme="light"] .kanban-column[data-stage="entregue"] .kanban-title span:last-child { color: #334155 !important; }
+
+[data-theme="light"] .order-card.stage-novo { background: linear-gradient(135deg, rgba(56, 189, 248, 0.10) 0%, #ffffff 100%); }
+[data-theme="light"] .order-card.stage-aguardando_pagamento { background: linear-gradient(135deg, rgba(245, 158, 11, 0.10) 0%, #ffffff 100%); }
+[data-theme="light"] .order-card.stage-pagamento_confirmado { background: linear-gradient(135deg, rgba(16, 185, 129, 0.10) 0%, #ffffff 100%); }
+[data-theme="light"] .order-card.stage-pre_impressao { background: linear-gradient(135deg, rgba(168, 85, 247, 0.10) 0%, #ffffff 100%); }
+[data-theme="light"] .order-card.stage-em_producao,
+[data-theme="light"] .order-card.stage-producao { background: linear-gradient(135deg, rgba(6, 182, 212, 0.10) 0%, #ffffff 100%); }
+[data-theme="light"] .order-card.stage-pronto_retirada,
+[data-theme="light"] .order-card.stage-pronto { background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, #ffffff 100%); }
+
+/* Cores escritas no template para fundo escuro: versão escura do mesmo matiz. */
+[data-theme="light"] .order-card .order-number { color: #15803d !important; }
+[data-theme="light"] .order-card .badge-material-type { color: #0369a1 !important; }
+[data-theme="light"] .order-card .badge-material-uv { color: #7e22ce !important; text-shadow: none; }
+[data-theme="light"] .order-card .badge-attachment-count { color: #334155 !important; }
+[data-theme="light"] .order-card .priority,
+[data-theme="light"] .order-card .badge-nao_pago { color: #b91c1c !important; }
+[data-theme="light"] .order-card .badge-parcial { color: #92400e !important; }
+[data-theme="light"] .order-card .badge-na_retirada { color: #b45309 !important; }
+[data-theme="light"] .order-card .badge-pago { color: #166534; background: rgba(34, 197, 94, 0.16); }
+[data-theme="light"] .order-card .badge-avisado { color: #15803d !important; }
+[data-theme="light"] .order-card .badge { background-color: #e6ebe6; }
+[data-theme="light"] .order-card .kanban-unpaid-ready-alert { color: #b91c1c !important; }
+[data-theme="light"] .order-card .kanban-unpaid-ready-alert strong { color: #7f1d1d !important; }
+[data-theme="light"] .order-card .order-card-specs .fa-shirt { color: #0369a1 !important; }
+[data-theme="light"] .order-card .order-card-specs .fa-print { color: #047857 !important; }
+[data-theme="light"] .order-card .order-card-specs .fa-wand-magic-sparkles { color: #b45309 !important; }
+[data-theme="light"] .order-card .order-card-specs small { color: #56615a !important; }
+[data-theme="light"] .order-card .order-details-item small { color: #334155 !important; }
+[data-theme="light"] .order-card form button { color: #047857 !important; }
+[data-theme="light"] .order-card .badge-shirt-discount { color: #854d0e; }
+[data-theme="light"] .order-card .late { color: #b91c1c; }
+[data-theme="light"] .kanban-print-receipt-btn,
+[data-theme="light"] .kanban-quick-download { color: #0369a1 !important; }
+[data-theme="light"] .kanban-print-receipt-btn:hover { color: #0c4a6e !important; }
+[data-theme="light"] .order-card .kanban-card-action { color: #047857; }
+[data-theme="light"] .order-card .kanban-card-action--danger,
+[data-theme="light"] .order-card .badge-nfse--error,
+[data-theme="light"] .order-card .badge-ready-not-notified { color: #b91c1c; }
+[data-theme="light"] .order-card .badge-nfse { color: #334155; }
+[data-theme="light"] .order-card .badge-nfse--ok,
+[data-theme="light"] .order-card .badge-ready-notified { color: #15803d; }
+[data-theme="light"] .order-card .badge-nfse--warn { color: #92400e; }
+[data-theme="light"] .order-card .kanban-notify-ready-btn { color: #15803d; }
+[data-theme="light"] .kanban-stage-button { background: #eef1ee !important; border-color: #cfd6cf !important; }
+[data-theme="light"] .kanban-stage-button-next { background: rgba(36, 211, 102, 0.16) !important; color: #166534 !important; }
