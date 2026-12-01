@@ -12,6 +12,9 @@
     if (!window.confirm(message)) event.preventDefault();
   });
 
+  // Teclado numérico no celular para campos de valor.
+  document.querySelectorAll("[data-money]:not([inputmode])").forEach((input) => input.setAttribute("inputmode", "decimal"));
+
   document.querySelectorAll("[data-money]").forEach((input) => {
     input.addEventListener("blur", () => {
       const digits = input.value.replace(/\D/g, "");
