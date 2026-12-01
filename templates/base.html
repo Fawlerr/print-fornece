@@ -63,39 +63,48 @@
             <p>{% if user.is_authenticated %}{{ user.name|default:user.email }} · {% if user.is_dev %}Desenvolvedor{% elif user.is_administrator %}Administrador{% else %}Funcionário{% endif %}{% else %}Acesso Público{% endif %}</p>
           </div>
           <div class="topbar-actions">
-            <!-- Botão de Changelog / Novidades -->
-            <button class="topbar-changelog-btn" type="button" data-open-changelog title="Histórico de atualizações e novidades" aria-label="Novidades do sistema" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; background: var(--st-pronto-bg); color: var(--st-pronto-fg); border: 1px solid color-mix(in srgb, var(--st-pronto-fg) 55%, transparent); font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">
-              <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-              <span class="desktop-only">Changelog</span>
-            </button>
-
-            <!-- Botão de Reportar Bug -->
-            <button class="topbar-bug-btn" type="button" data-open-bug-report title="Reportar um bug ou problema" aria-label="Reportar um problema" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; background: var(--st-cancelado-bg); color: var(--st-cancelado-fg); border: 1px solid color-mix(in srgb, var(--st-cancelado-fg) 55%, transparent); font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease;">
-              <i class="fa-solid fa-bug" aria-hidden="true"></i>
-              <span class="desktop-only">Reportar Bug</span>
-            </button>
-
-            <!-- Botão de Instalação do WebApp PWA -->
-            <button class="pwa-install-btn" id="pwa-install-btn" type="button" style="display: none;" title="Instalar aplicativo Print Fornece no dispositivo">
-              <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
-              <span>Instalar WebApp</span>
-            </button>
-
-            <!-- Botão de Notificações Push -->
-            <button class="pwa-push-btn" id="pwa-push-btn" type="button" title="Ativar notificações push no celular/navegador" aria-label="Ativar notificações push">
-              <i class="fa-solid fa-bell" aria-hidden="true"></i>
-              <span>Ativar Push</span>
-            </button>
-
-            {% if user.is_authenticated %}
-              <form method="post" action="{% url 'accounts:toggle_theme' %}" class="theme-toggle-form">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button class="theme-toggle" type="submit" aria-label="{% if user.ui_theme == 'light' %}Usar tema escuro{% else %}Usar tema claro{% endif %}" title="{% if user.ui_theme == 'light' %}Usar tema escuro{% else %}Usar tema claro{% endif %}">
-                  <i class="fa-solid {% if user.ui_theme == 'light' %}fa-moon{% else %}fa-sun{% endif %}" aria-hidden="true"></i>
+            <!-- Ações secundárias: em linha no computador; no celular ficam no menu "⋯" -->
+            <div class="topbar-more">
+              <button class="topbar-more-toggle" type="button" data-topbar-more aria-expanded="false" aria-controls="topbar-more-panel" aria-label="Mais opções" title="Mais opções">
+                <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+              </button>
+              <div class="topbar-more-panel" id="topbar-more-panel">
+                <!-- Botão de Changelog / Novidades -->
+                <button class="topbar-btn topbar-changelog-btn" type="button" data-open-changelog title="Histórico de atualizações e novidades" aria-label="Novidades do sistema">
+                  <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                  <span class="topbar-btn-label">Changelog</span>
                 </button>
-              </form>
-            {% endif %}
+
+                <!-- Botão de Reportar Bug -->
+                <button class="topbar-btn topbar-bug-btn" type="button" data-open-bug-report title="Reportar um bug ou problema" aria-label="Reportar um problema">
+                  <i class="fa-solid fa-bug" aria-hidden="true"></i>
+                  <span class="topbar-btn-label">Reportar Bug</span>
+                </button>
+
+                <!-- Botão de Instalação do WebApp PWA -->
+                <button class="pwa-install-btn" id="pwa-install-btn" type="button" style="display: none;" title="Instalar aplicativo Print Fornece no dispositivo">
+                  <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                  <span>Instalar WebApp</span>
+                </button>
+
+                <!-- Botão de Notificações Push -->
+                <button class="pwa-push-btn" id="pwa-push-btn" type="button" title="Ativar notificações push no celular/navegador" aria-label="Ativar notificações push">
+                  <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                  <span>Ativar Push</span>
+                </button>
+
+                {% if user.is_authenticated %}
+                  <form method="post" action="{% url 'accounts:toggle_theme' %}" class="theme-toggle-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button class="theme-toggle" type="submit" aria-label="{% if user.ui_theme == 'light' %}Usar tema escuro{% else %}Usar tema claro{% endif %}" title="{% if user.ui_theme == 'light' %}Usar tema escuro{% else %}Usar tema claro{% endif %}">
+                      <i class="fa-solid {% if user.ui_theme == 'light' %}fa-moon{% else %}fa-sun{% endif %}" aria-hidden="true"></i>
+                      <span class="topbar-more-only">{% if user.ui_theme == 'light' %}Tema escuro{% else %}Tema claro{% endif %}</span>
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
             <div class="notification-area">
               <a class="notification-bell" href="{% url 'notifications:list' %}" aria-label="Notificações">
                 <i class="fa-regular fa-bell" aria-hidden="true"></i>

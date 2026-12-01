@@ -255,3 +255,37 @@
   // Liga as animações só depois da primeira pintura (o estado inicial não anima).
   window.setTimeout(() => root.classList.remove("sidebar-preload"), 60);
 })();
+
+/* Menu "⋯" do topo (celular) e topo mais baixo depois de rolar. */
+(() => {
+  "use strict";
+  const more = document.querySelector(".topbar-more");
+  const btn = more && more.querySelector("[data-topbar-more]");
+  if (more && btn) {
+    const panel = more.querySelector(".topbar-more-panel");
+    const close = () => { more.classList.remove("is-open"); btn.setAttribute("aria-expanded", "false"); };
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = more.classList.toggle("is-open");
+      btn.setAttribute("aria-expanded", String(open));
+      if (open) { const first = panel && panel.querySelector("button:not([style*='display: none'])"); if (first) first.focus({ preventScroll: true }); }
+    });
+    if (panel) panel.addEventListener("click", (e) => { if (e.target.closest("button")) close(); });
+    document.addEventListener("click", (e) => { if (!more.contains(e.target)) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.classList.contains("is-open")) { close(); btn.focus(); } });
+  }
+  const root = document.documentElement;
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    window.setTimeout(() => {
+      const y = window.scrollY;
+      if (y > 48) root.classList.add("is-scrolled");
+      else if (y < 8) root.classList.remove("is-scrolled");
+      ticking = false;
+    }, 50);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+})();
