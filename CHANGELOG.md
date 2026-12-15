@@ -4,6 +4,27 @@ Todas as atualizações e correções notáveis do sistema Print Fornece são re
 
 ---
 
+## [15/12/2026] — Formas de Pagamento Integradas na Página de Aprovação do Orçamento
+
+### ✨ Novas Funcionalidades
+- **Seção "Formas de Pagamento" na Página Pública do Orçamento (`/orders/quote/<token>/`):**
+  - **Antes de aprovar:** exibe de forma clara para o cliente as formas aceitas (PIX instantâneo, Cartão de Crédito com simulação automática de parcelas e Pagamento na retirada).
+  - **Após aprovar o orçamento (com saldo em aberto):** libera os botões interativos diretamente na tela:
+    - **PIX (Stone / Pagar.me):** gera (ou reaproveita de forma idempotente) o QR Code PIX local e o código Copia e Cola com botão de cópia rápida e atualização automática da tela assim que o pagamento é confirmado.
+    - **Cartão de Crédito (Link Pagar.me):** gera (ou reaproveita) o link de pagamento com o saldo em aberto e regras de parcelamento configuradas, redirecionando o cliente ao checkout seguro Stone/Pagar.me com baixa automática via webhook.
+    - **Pagar na retirada:** permite ao cliente sinalizar com 1 clique que pagará na retirada na loja, registrando no histórico do pedido e notificando o responsável.
+
+---
+
+## [30/11/2026] — Repaginada Mobile, Menu Recolhível, Chat WhatsApp, Link de Pagamento & Pacote B1–B5
+
+### ✨ Novas Funcionalidades
+- **Repaginada Visual & Celular:** menu lateral recolhível (`Ctrl+B`), filtros recolhíveis na Produção com colunas de rolagem própria, barra de atalhos no detalhe do pedido, tabelas com primeira coluna fixa e teclado numérico em campos de valor.
+- **Chat WhatsApp Integrado & Link de Pagamento no Cartão:** atendimento integrado via Umbler Talk / Evolution API e geração de links de pagamento no cartão (Pagar.me `/paymentlinks`) com baixa automática e cofre de chaves para desenvolvedores.
+- **Pacote B1–B5:** emissão manual de NFS-e Nacional (B1), botão "Avisar pedido pronto" (B2), cancelamento livre antes do pagamento confirmado (B3) e rankings de pedidos da equipe e metros por operador (B4–B5).
+
+---
+
 ## [13/11/2026] — Rebranding Visual, Tema Claro/Escuro, Kanban Mobile, Pacote Operacional (A1–A6) & Correções Stone V5
 
 ### ✨ Novas Funcionalidades & Evoluções Visuais

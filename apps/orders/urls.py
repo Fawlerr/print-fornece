@@ -21,6 +21,11 @@ urlpatterns = [
     path("<int:pk>/art-preview/", views.art_preview_view, name="art_preview"),
     path("quote/<str:token>/", views.public_quote_view, name="public_quote"),
     path("quote/<str:token>/approve/", views.approve_quote_action, name="approve_quote"),
+    path("quote/<str:token>/pay/pix/", views.public_quote_pay_pix, name="public_quote_pay_pix"),
+    path("quote/<str:token>/pay/card/", views.public_quote_pay_card, name="public_quote_pay_card"),
+    path("quote/<str:token>/pay/retirada/", views.public_quote_pay_retirada, name="public_quote_pay_retirada"),
+    path("quote/<str:token>/pix-qr/<int:payment_id>.png", views.public_quote_pix_qr, name="public_quote_pix_qr"),
+    path("quote/<str:token>/payment-status/", views.public_quote_payment_status, name="public_quote_payment_status"),
     path("fatura-agrupada/", views.grouped_invoice_view, name="grouped_invoice"),
 
     # Integração Stone no Pedido

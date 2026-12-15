@@ -229,9 +229,16 @@ def cancelar(link: LinkPagamento, usuario, motivo: str, *, service: StoneService
     return link
 
 
-def gerar(order: Order, usuario, *, valor_confirmado_centavos: int | None = None, service: StoneService | None = None) -> tuple[LinkPagamento, bool]:
+def gerar(
+    order: Order,
+    usuario,
+    *,
+    valor_confirmado_centavos: int | None = None,
+    service: StoneService | None = None,
+    validar_permissao: bool = True,
+) -> tuple[LinkPagamento, bool]:
     """Gera (ou reaproveita) o link do pedido. Devolve (link, reaproveitado)."""
-    if not pode_gerar(usuario):
+    if validar_permissao and not pode_gerar(usuario):
         raise LinkErro("Você não tem permissão para gerar link de pagamento.")
     service = service or StoneService()
     service.require_server_credentials()
@@ -282,12 +289,24 @@ def gerar(order: Order, usuario, *, valor_confirmado_centavos: int | None = None
             _historico(order, usuario, "link_pagamento_falhou", f"Falha ao gerar link de pagamento: {link.erro}")
         else:
             link.save(update_fields=["pagarme_link_id", "url"])
+            origem_txt = " pelo cliente na página do orçamento" if usuario is None else ""
             _historico(order, usuario, "link_pagamento_gerado",
-                       f"Link de pagamento no cartão gerado: R$ {formatar(calculo.valor)} (saldo R$ {formatar(calculo.saldo)}), "
+                       f"Link de pagamento no cartão gerado{origem_txt}: R$ {formatar(calculo.valor)} (saldo R$ {formatar(calculo.saldo)}), "
                        f"{calculo.resumo_parcelas()}, válido até {timezone.localtime(link.expira_em):%d/%m/%Y %H:%M}.")
     if falha:
         raise LinkErro(falha)
     return link, False
+
+
+def gerar_publico(order: Order, *, service: StoneService | None = None) -> tuple[LinkPagamento, bool]:
+    """Gera (ou reaproveita) o link de cartão a partir da página pública do orçamento já aprovado."""
+    if not order.client_approved_at:
+        raise LinkErro("Aprove o orçamento antes de prosseguir para o pagamento.")
+    if order.stage == Order.Stage.DELIVERED:
+        raise LinkErro("Este pedido já foi entregue.")
+    if order.payment_status == Order.PaymentStatus.PAID:
+        raise LinkErro("Este pedido já está pago.")
+    return gerar(order, None, service=service, validar_permissao=False)
 
 
 def mensagem_padrao(link: LinkPagamento) -> str:

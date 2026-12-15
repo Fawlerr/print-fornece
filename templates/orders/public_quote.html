@@ -52,6 +52,28 @@
     .totals .grand { font-size: 20px; font-weight: 800; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
     .totals .due { color: var(--danger-ink); font-weight: 700; }
     .totals .grand:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
+    .totals .paid-ok { color: var(--ok-ink); font-weight: 700; }
+    .pay-intro { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+    .pay-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .pay-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+    .pay-item__icon { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 8px; background: var(--brand-soft); color: var(--ok-ink); display: flex; align-items: center; justify-content: center; }
+    .pay-item strong { display: block; font-size: 15px; line-height: 1.3; }
+    .pay-item small { display: block; font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+    .pay-options { display: grid; gap: 12px; }
+    .pay-option { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--bg); display: grid; gap: 10px; }
+    .pay-option--selected { border-color: var(--brand); background: var(--brand-soft); }
+    .pay-option__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .pay-option__title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15.5px; }
+    .pay-badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--ok-ink); }
+    .pay-badge--muted { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+    .pay-option__desc { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .pix-box { display: grid; gap: 10px; justify-items: center; text-align: center; padding-top: 4px; }
+    .pix-qr-wrap { background: #ffffff; padding: 10px; border-radius: 10px; border: 1px solid var(--line); display: inline-flex; }
+    .pix-qr-wrap img { display: block; width: 200px; height: 200px; }
+    .pix-code { width: 100%; font: 400 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+    .pix-status { font-size: 13px; color: var(--muted); margin: 0; }
+    .btn--card { background: var(--ink); color: var(--surface); min-height: 48px; font-size: 15.5px; }
+    .btn--sm { min-height: 44px; font-size: 14.5px; }
     .preview { text-align: center; }
     .preview img { max-width: 100%; max-height: 360px; border-radius: 6px; }
     .preview p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
@@ -126,9 +148,132 @@
       {% if order.shirt_discount_total > 0 %}<div class="discount"><span>Desconto por camisa</span><span>− R$ {{ order.shirt_discount_total|floatformat:2 }}</span></div>{% endif %}
       {% if order.paid_amount > 0 %}<div><span>Já pago</span><span>R$ {{ order.paid_amount|floatformat:2 }}</span></div>{% endif %}
       <div class="grand"><span>Total</span><span>R$ {{ order.total_amount|floatformat:2 }}</span></div>
-      {% if order.payment_status != "pago" %}<div class="due"><span>A pagar</span><span>R$ {{ order.remaining_amount|floatformat:2 }}</span></div>{% endif %}
+      {% if order.payment_status == "pago" %}
+        <div class="paid-ok"><span>Pagamento</span><span>✓ Pago{% if order.payment_method %} · {{ order.get_payment_method_display }}{% endif %}</span></div>
+      {% else %}
+        <div class="due"><span>A pagar</span><span>R$ {{ order.remaining_amount|floatformat:2 }}</span></div>
+      {% endif %}
       {% if order.due_at %}<div><span>Previsão de entrega</span><span>{{ order.due_at|date:"d/m/Y H:i" }}</span></div>{% endif %}
     </section>
+
+    {% if show_payment_section %}
+      <section class="card" id="formas-pagamento" aria-labelledby="pagamento-titulo">
+        <h2 id="pagamento-titulo">Formas de pagamento</h2>
+
+        {% if not can_pay_online_now %}
+          <p class="pay-intro">Aprove o orçamento abaixo para liberar o pagamento online ou escolher pagar na retirada.</p>
+          <ul class="pay-list">
+            <li class="pay-item">
+              <span class="pay-item__icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14h1v7h-7v-1"/></svg>
+              </span>
+              <div>
+                <strong>PIX</strong>
+                <small>Aprovação instantânea com QR Code e Copia e Cola (liberado após aprovar).</small>
+              </div>
+            </li>
+            <li class="pay-item">
+              <span class="pay-item__icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <div>
+                <strong>Cartão de Crédito</strong>
+                <small>{% if card_installments_summary %}{{ card_installments_summary|capfirst }} · {% endif %}Link seguro Stone / Pagar.me.</small>
+              </div>
+            </li>
+            <li class="pay-item">
+              <span class="pay-item__icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-4h14l2 4"/><path d="M3 9v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></svg>
+              </span>
+              <div>
+                <strong>Pagar na retirada</strong>
+                <small>Dinheiro, débito, crédito ou PIX no balcão da Print Fornece.</small>
+              </div>
+            </li>
+          </ul>
+        {% else %}
+          <p class="pay-intro">Escolha como prefere pagar o saldo de <strong>R$ {{ order.remaining_amount|floatformat:2 }}</strong>:</p>
+          <div class="pay-options">
+            <!-- PIX (Stone / Pagar.me) -->
+            <div class="pay-option">
+              <div class="pay-option__head">
+                <span class="pay-option__title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14h1v7h-7v-1"/></svg>
+                  PIX
+                </span>
+                <span class="pay-badge">Aprovação imediata</span>
+              </div>
+
+              {% if active_pix %}
+                <div class="pix-box" data-payment-watch="1">
+                  <div class="pix-qr-wrap">
+                    <img src="{% url 'orders:public_quote_pix_qr' token=token payment_id=active_pix.pk %}" alt="QR Code PIX do pedido {{ order.number }}" width="200" height="200">
+                  </div>
+                  <input id="public-pix-code" class="pix-code" type="text" readonly value="{{ active_pix.pix_qr_code }}" aria-label="Código PIX Copia e Cola">
+                  <button type="button" class="btn btn--primary btn--sm" data-copy-pix="#public-pix-code">Copiar código PIX</button>
+                  <button type="button" class="btn btn--ghost btn--sm" data-check-payment>Já paguei, verificar agora</button>
+                  <p class="pix-status" data-payment-status-msg aria-live="polite">Assim que o pagamento cair, esta tela atualiza sozinha.</p>
+                </div>
+              {% elif stone_online_enabled %}
+                <p class="pay-option__desc">Gere o QR Code ou código Copia e Cola agora. A baixa no pedido é automática.</p>
+                <form method="post" action="{% url 'orders:public_quote_pay_pix' token=token %}" data-submit-loading="Gerando QR Code PIX…">
+                  {% csrf_token %}
+                  <input type="hidden" name="v" value="{{ fingerprint }}">
+                  <button type="submit" class="btn btn--primary btn--sm">Pagar com PIX · R$ {{ order.remaining_amount|floatformat:2 }}</button>
+                </form>
+              {% else %}
+                <p class="pay-option__desc">Fale conosco no WhatsApp abaixo para receber os dados do PIX.</p>
+              {% endif %}
+            </div>
+
+            <!-- Cartão de Crédito (Link Pagar.me) -->
+            <div class="pay-option">
+              <div class="pay-option__head">
+                <span class="pay-option__title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                  Cartão de Crédito
+                </span>
+                {% if card_installments_summary %}<span class="pay-badge pay-badge--muted">{{ card_installments_summary }}</span>{% endif %}
+              </div>
+              <p class="pay-option__desc">Pagamento seguro via checkout Stone / Pagar.me com confirmação automática.</p>
+              {% if active_card_link %}
+                <a class="btn btn--card" href="{{ active_card_link.url }}" target="_blank" rel="noopener" data-payment-watch="1">Pagar no Cartão · R$ {{ active_card_link.valor|floatformat:2 }}</a>
+                <p class="pix-status">Link válido até {{ active_card_link.expira_em|date:"d/m/Y H:i" }}.</p>
+              {% elif stone_online_enabled and card_calculo %}
+                <form method="post" action="{% url 'orders:public_quote_pay_card' token=token %}" data-submit-loading="Abrindo checkout do cartão…">
+                  {% csrf_token %}
+                  <input type="hidden" name="v" value="{{ fingerprint }}">
+                  <button type="submit" class="btn btn--card">Pagar no Cartão · R$ {{ card_calculo.valor|floatformat:2 }}</button>
+                </form>
+              {% else %}
+                <p class="pay-option__desc">Disponível na loja ou solicite o link pelo WhatsApp abaixo.</p>
+              {% endif %}
+            </div>
+
+            <!-- Pagar na retirada -->
+            <div class="pay-option {% if pickup_selected %}pay-option--selected{% endif %}">
+              <div class="pay-option__head">
+                <span class="pay-option__title">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-4h14l2 4"/><path d="M3 9v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/></svg>
+                  Pagar na retirada
+                </span>
+                {% if pickup_selected %}<span class="pay-badge">✓ Selecionado</span>{% endif %}
+              </div>
+              <p class="pay-option__desc">Dinheiro, débito, crédito ou PIX no balcão da Print Fornece. O pedido é liberado mediante confirmação do pagamento.</p>
+              {% if not pickup_selected %}
+                <form method="post" action="{% url 'orders:public_quote_pay_retirada' token=token %}" data-submit-loading="Registrando…">
+                  {% csrf_token %}
+                  <input type="hidden" name="v" value="{{ fingerprint }}">
+                  <button type="submit" class="btn btn--ghost btn--sm">Vou pagar na retirada</button>
+                </form>
+              {% else %}
+                <p class="pix-status">Nossa equipe já foi avisada. Se preferir, ainda pode pagar online acima.</p>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
 
     {% if order.cliente and order.cliente.metros_saldo or order.cliente.saldo_credito %}
       <section class="card totals" aria-label="Seu plano de volume">
@@ -178,6 +323,63 @@
       if (form) form.addEventListener("submit", function () {
         var b = form.querySelector("button"); b.disabled = true; b.textContent = "Aprovando…";
       });
+      document.querySelectorAll("[data-submit-loading]").forEach(function (f) {
+        f.addEventListener("submit", function () {
+          var b = f.querySelector("button");
+          if (b) { b.disabled = true; b.textContent = f.dataset.submitLoading || "Aguarde…"; }
+        });
+      });
+      document.querySelectorAll("[data-copy-pix]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var input = document.querySelector(btn.dataset.copyPix);
+          if (!input || !input.value) return;
+          var orig = btn.textContent;
+          function done() {
+            btn.textContent = "✓ Código PIX copiado!";
+            setTimeout(function () { btn.textContent = orig; }, 2500);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(done).catch(function () {
+              input.select(); document.execCommand("copy"); done();
+            });
+          } else {
+            input.select(); document.execCommand("copy"); done();
+          }
+        });
+      });
+      var statusUrl = "{% url 'orders:public_quote_payment_status' token=token %}";
+      var statusMsg = document.querySelector("[data-payment-status-msg]");
+      function checkPayment(sync, btn) {
+        var url = sync ? statusUrl + "?sync=1" : statusUrl;
+        fetch(url, { credentials: "same-origin" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (data && data.paid) {
+              window.location.reload();
+              return;
+            }
+            if (sync && statusMsg) {
+              statusMsg.textContent = "Ainda aguardando a confirmação do banco. Tente novamente em alguns segundos.";
+            }
+          })
+          .catch(function () {})
+          .finally(function () {
+            if (btn) { btn.disabled = false; btn.textContent = "Já paguei, verificar agora"; }
+          });
+      }
+      var checkBtn = document.querySelector("[data-check-payment]");
+      if (checkBtn) {
+        checkBtn.addEventListener("click", function () {
+          checkBtn.disabled = true;
+          checkBtn.textContent = "Verificando…";
+          checkPayment(true, checkBtn);
+        });
+      }
+      if (document.querySelector("[data-payment-watch]")) {
+        setInterval(function () {
+          if (document.visibilityState === "visible") checkPayment(false, null);
+        }, 7000);
+      }
       document.querySelectorAll("[data-preview-url]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var img = document.getElementById("quote-art-preview-img");

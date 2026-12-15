@@ -675,6 +675,67 @@ def create_order_stone_payment(
     return payment
 
 
+def active_order_pix_payment(order: Any) -> Pagamento | None:
+    """Return a reusable, non-expired pending PIX charge matching the order's remaining amount."""
+    remaining = getattr(order, "remaining_amount", Decimal("0.00"))
+    if remaining <= Decimal("0.00"):
+        return None
+    expires_in = int(getattr(settings, "STONE_PIX_EXPIRES_IN", 86400) or 86400)
+    usable_window = max(300, expires_in - 300)
+    cutoff = timezone.now() - timedelta(seconds=usable_window)
+    return (
+        Pagamento.objects.filter(
+            order=order,
+            metodo=Pagamento.Metodo.PIX,
+            status=Pagamento.Status.PENDING,
+            valor=remaining,
+            created_at__gte=cutoff,
+        )
+        .exclude(pix_qr_code="")
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+
+
+def get_or_create_public_pix(
+    order: Any,
+    *,
+    service: StoneService | None = None,
+) -> tuple[Pagamento, bool]:
+    """Generate or reuse a Stone PIX charge from the public quote page (idempotent)."""
+    from apps.orders.models import Order, OrderHistory
+
+    with transaction.atomic():
+        order = Order.objects.select_for_update().select_related("cliente", "responsible", "created_by").get(pk=order.pk)
+        if not order.client_approved_at:
+            raise StoneValidationError("Aprove o orçamento antes de gerar o PIX.")
+        if order.stage == Order.Stage.CANCELLED:
+            raise StoneValidationError("Este pedido foi cancelado e não pode receber cobrança.")
+        if order.stage == Order.Stage.DELIVERED:
+            raise StoneValidationError("Este pedido já foi entregue.")
+        if order.payment_status == Order.PaymentStatus.PAID or order.remaining_amount < Decimal("1.00"):
+            raise StoneValidationError("Este pedido não possui saldo em aberto para pagamento.")
+
+        existing = active_order_pix_payment(order)
+        if existing:
+            return existing, True
+
+        payment = create_order_stone_payment(
+            order=order,
+            amount=order.remaining_amount,
+            method=Pagamento.Metodo.PIX,
+            user=None,
+            service=service,
+        )
+        OrderHistory.objects.create(
+            order=order,
+            user=None,
+            action="pix_publico_gerado",
+            description=f"PIX de R$ {payment.valor:.2f} gerado pelo cliente na página do orçamento.",
+        )
+        return payment, False
+
+
 def refresh_payment(payment: Pagamento, *, service: StoneService | None = None) -> Pagamento:
     service = service or StoneService()
     service.require_server_credentials()

@@ -131,3 +131,186 @@ class QuoteApprovalTests(TestCase):
         self.client.logout()
         response = self.client.get(reverse("production:kanban_updates"))
         self.assertEqual(response.status_code, 302)
+
+
+class PublicQuotePaymentTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            email="admin_pay@example.com", name="Admin", password="strong-password", role=User.Role.ADMINISTRATOR
+        )
+        self.seller = User.objects.create_user(
+            email="vendas_pay@example.com", name="Vendedora", password="strong-password", role=User.Role.EMPLOYEE
+        )
+        self.order = Order.objects.create(
+            number="3231", client_name="Matheus", client_whatsapp="84999998888", total_amount=Decimal("120.00"),
+            created_by=self.admin, responsible=self.seller, stage=Order.Stage.NEW,
+        )
+        OrderItem.objects.create(
+            order=self.order, position=1, kind=OrderItem.Kind.MATERIAL, material_code="dtf_textil", material_name="DTF Têxtil",
+            category="Têxtil", billing_quantity=Decimal("2.00"), billing_unit="Metro", unit_price=Decimal("60.00"),
+            line_total=Decimal("120.00"), pricing_rule="Teste",
+        )
+        self.page_url = reverse("orders:public_quote", args=[self.order.quote_token])
+        self.approve_url = reverse("orders:approve_quote", args=[self.order.quote_token])
+        self.pix_url = reverse("orders:public_quote_pay_pix", args=[self.order.quote_token])
+        self.card_url = reverse("orders:public_quote_pay_card", args=[self.order.quote_token])
+        self.retirada_url = reverse("orders:public_quote_pay_retirada", args=[self.order.quote_token])
+        self.status_url = reverse("orders:public_quote_payment_status", args=[self.order.quote_token])
+
+    def _approve(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.approve_url, {"v": quote_fingerprint(self.order)}, REMOTE_ADDR="203.0.113.10")
+
+    def test_before_approval_shows_informative_payment_methods_and_blocks_actions(self):
+        page = self.client.get(self.page_url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Formas de pagamento")
+        self.assertContains(page, "PIX")
+        self.assertContains(page, "Cartão de Crédito")
+        self.assertContains(page, "Pagar na retirada")
+        self.assertNotContains(page, "Pagar com PIX")
+        self.assertNotContains(page, "Vou pagar na retirada")
+
+        # Tentar acionar pagamento antes de aprovar é recusado
+        for url in (self.pix_url, self.card_url, self.retirada_url):
+            resp = self.client.post(url)
+            self.assertEqual(resp.status_code, 302)
+        self.order.refresh_from_db()
+        self.assertIsNone(self.order.payment_method)
+
+    def test_after_approval_shows_actionable_payment_methods(self):
+        from unittest.mock import patch
+
+        self._approve()
+        with patch("apps.payments.stone.services.stone.StoneService.is_configured", True):
+            page = self.client.get(self.page_url)
+        self.assertContains(page, "Formas de pagamento")
+        self.assertContains(page, "Pagar com PIX")
+        self.assertContains(page, "Pagar no Cartão")
+        self.assertContains(page, "Vou pagar na retirada")
+
+    def test_public_pix_generation_qr_endpoint_and_idempotency(self):
+        from unittest.mock import patch
+        from apps.payments.models import StonePagamento
+
+        class FakePixService:
+            is_configured = True
+            calls = 0
+
+            def require_server_credentials(self):
+                return None
+
+            def create_customer(self, customer):
+                return {"id": "cus_pub_pix_1"}
+
+            def update_customer(self, customer):
+                return {"id": "cus_pub_pix_1"}
+
+            def create_pix_payment(self, **kwargs):
+                FakePixService.calls += 1
+                return {
+                    "id": "or_pub_pix_1",
+                    "status": "pending",
+                    "charges": [{
+                        "id": "ch_pub_pix_1",
+                        "status": "pending",
+                        "last_transaction": {
+                            "id": "tran_pub_pix_1",
+                            "transaction_type": "pix",
+                            "status": "waiting_payment",
+                            "qr_code": "00020126580014BR.GOV.BCB.PIX0136PUBLICO_TESTE_QR",
+                            "qr_code_url": "https://api.pagar.me/qr/pub.png",
+                        },
+                    }],
+                }
+
+        self._approve()
+        with patch("apps.payments.stone.services.payments.StoneService", return_value=FakePixService()):
+            r1 = self.client.post(self.pix_url, {"v": quote_fingerprint(self.order)})
+            self.assertEqual(r1.status_code, 302)
+            # Segunda chamada deve reutilizar o mesmo PIX sem chamar a Stone novamente
+            r2 = self.client.post(self.pix_url, {"v": quote_fingerprint(self.order)})
+            self.assertEqual(r2.status_code, 302)
+
+        self.assertEqual(FakePixService.calls, 1)
+        pag = StonePagamento.objects.get(order=self.order)
+        self.assertEqual(pag.valor, Decimal("120.00"))
+        self.assertEqual(pag.pix_qr_code, "00020126580014BR.GOV.BCB.PIX0136PUBLICO_TESTE_QR")
+
+        # Página exibe o código PIX e imagem QR local
+        page = self.client.get(self.page_url)
+        self.assertContains(page, "Copiar código PIX")
+        self.assertContains(page, "00020126580014BR.GOV.BCB.PIX0136PUBLICO_TESTE_QR")
+
+        qr_url = reverse("orders:public_quote_pix_qr", args=[self.order.quote_token, pag.pk])
+        qr_resp = self.client.get(qr_url)
+        self.assertEqual(qr_resp.status_code, 200)
+        self.assertEqual(qr_resp["Content-Type"], "image/png")
+
+        # Outro pedido não pode acessar o QR de outro pagamento
+        other = Order.objects.create(
+            number="3232", client_name="Outro", client_whatsapp="84988887777", total_amount=Decimal("50.00"),
+            created_by=self.admin, responsible=self.seller,
+        )
+        forbidden_qr = reverse("orders:public_quote_pix_qr", args=[other.quote_token, pag.pk])
+        self.assertEqual(self.client.get(forbidden_qr).status_code, 404)
+
+    def test_public_card_link_generation_redirects_and_displays_active_link(self):
+        from unittest.mock import patch
+        from apps.payments.models import LinkPagamento
+
+        class FakeLinkService:
+            is_configured = True
+
+            def require_server_credentials(self):
+                return None
+
+            def create_payment_link(self, payload, *, idempotency_key):
+                return {"id": "pl_pub_card_1", "url": "https://pagar.me/checkout/pl_pub_card_1"}
+
+        self._approve()
+        with patch("apps.payments.links.StoneService", return_value=FakeLinkService()):
+            resp = self.client.post(self.card_url, {"v": quote_fingerprint(self.order)})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], "https://pagar.me/checkout/pl_pub_card_1")
+
+        link = LinkPagamento.objects.get(order=self.order)
+        self.assertIsNone(link.criado_por)
+        self.assertEqual(link.valor_centavos, 12000)
+
+        page = self.client.get(self.page_url)
+        self.assertContains(page, "https://pagar.me/checkout/pl_pub_card_1")
+
+    def test_public_pickup_selection_marks_order_and_notifies_once(self):
+        self._approve()
+        r1 = self.client.post(self.retirada_url, {"v": quote_fingerprint(self.order)})
+        self.assertEqual(r1.status_code, 302)
+        r2 = self.client.post(self.retirada_url, {"v": quote_fingerprint(self.order)})
+        self.assertEqual(r2.status_code, 302)
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.payment_method, Order.PaymentMethod.ON_DELIVERY)
+        self.assertEqual(OrderHistory.objects.filter(order=self.order, action="forma_pagamento_cliente").count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.seller, title__icontains="retirada").count(), 1)
+
+        page = self.client.get(self.page_url)
+        self.assertContains(page, "Selecionado")
+
+    def test_payment_status_endpoint_and_paid_order_hides_payment_buttons(self):
+        self._approve()
+        s1 = self.client.get(self.status_url).json()
+        self.assertFalse(s1["paid"])
+        self.assertEqual(s1["remaining_amount"], "120.00")
+
+        Order.objects.filter(pk=self.order.pk).update(
+            payment_status=Order.PaymentStatus.PAID,
+            paid_amount=Decimal("120.00"),
+            payment_method=Order.PaymentMethod.PIX,
+        )
+        s2 = self.client.get(self.status_url).json()
+        self.assertTrue(s2["paid"])
+        self.assertEqual(s2["remaining_amount"], "0.00")
+
+        page = self.client.get(self.page_url)
+        self.assertContains(page, "Pago")
+        self.assertNotContains(page, "Formas de pagamento")

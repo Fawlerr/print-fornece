@@ -11,7 +11,7 @@ from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import CreateView, UpdateView
 
 from apps.notifications.whatsapp import get_whatsapp_share_links
@@ -691,6 +691,28 @@ def art_preview_view(request, pk: int):
     return HttpResponse(png_bytes, content_type="image/png")
 
 
+def _public_quote_url(token: str, sent_fingerprint: str = "", anchor: str = "") -> str:
+    url = reverse("orders:public_quote", kwargs={"token": token})
+    if sent_fingerprint:
+        url += f"?v={sent_fingerprint}"
+    if anchor:
+        url += f"#{anchor}"
+    return url
+
+
+def _public_payment_rate_limited(request, token: str) -> bool:
+    """Proteção contra cliques repetidos/abuso nos endpoints públicos de cobrança."""
+    from django.core.cache import cache
+
+    ip = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip() or request.META.get("REMOTE_ADDR") or "unknown"
+    key = f"public-pay-rate:{token}:{ip}"
+    attempts = cache.get(key, 0)
+    if attempts >= 12:
+        return True
+    cache.set(key, attempts + 1, 300)
+    return False
+
+
 def public_quote_view(request, token: str):
     """Página pública do orçamento (A6). GET apenas mostra — nunca aprova.
 
@@ -699,6 +721,9 @@ def public_quote_view(request, token: str):
     """
     order = get_object_or_404(Order.objects.prefetch_related("items", "attachments"), quote_token=token)
     from apps.notifications.whatsapp import get_print_whatsapp_phone, build_payment_confirmation_for_store
+    from apps.payments import links
+    from apps.payments.stone.services.payments import active_order_pix_payment
+    from apps.payments.stone.services.stone import StoneService
     import urllib.parse
 
     from .services import quote_fingerprint, quote_state
@@ -707,14 +732,48 @@ def public_quote_view(request, token: str):
     confirm_msg = build_payment_confirmation_for_store(order, payment_method=order.get_payment_method_display() if order.payment_method else "Stone / PIX")
     print_whatsapp_url = f"https://wa.me/{print_phone}?text={urllib.parse.quote(confirm_msg)}" if print_phone else ""
     sent_fingerprint = (request.GET.get("v") or "").strip()[:16]
+    state = quote_state(order, sent_fingerprint)
+
+    has_balance = order.payment_status != Order.PaymentStatus.PAID and order.remaining_amount > Decimal("0.00")
+    show_payment_section = state in ("pendente", "aprovado") and has_balance
+    can_pay_online_now = state == "aprovado" and has_balance
+    stone_online_enabled = bool(StoneService().is_configured and order.remaining_amount >= Decimal("1.00"))
+
+    card_calculo = None
+    if show_payment_section:
+        try:
+            card_calculo = links.calcular(order)
+        except links.LinkErro:
+            card_calculo = None
+
+    active_card_link = None
+    active_pix = None
+    if can_pay_online_now:
+        candidate_link = links.link_ativo(order)
+        if (
+            candidate_link
+            and not candidate_link.expirado
+            and candidate_link.url
+            and (card_calculo is None or candidate_link.valor_centavos == card_calculo.valor_centavos)
+        ):
+            active_card_link = candidate_link
+        active_pix = active_order_pix_payment(order)
 
     context = {
         "order": order,
         "token": token,
-        "quote_state": quote_state(order, sent_fingerprint),
+        "quote_state": state,
         "fingerprint": sent_fingerprint or quote_fingerprint(order),
         "print_whatsapp_url": print_whatsapp_url,
         "business_hours_text": get_business_hours().describe(),
+        "show_payment_section": show_payment_section,
+        "can_pay_online_now": can_pay_online_now,
+        "stone_online_enabled": stone_online_enabled,
+        "card_calculo": card_calculo,
+        "card_installments_summary": card_calculo.resumo_parcelas() if card_calculo else "",
+        "active_card_link": active_card_link,
+        "active_pix": active_pix,
+        "pickup_selected": order.payment_method == Order.PaymentMethod.ON_DELIVERY,
     }
     response = render(request, "orders/public_quote.html", context)
     response["X-Robots-Tag"] = "noindex, nofollow"
@@ -734,7 +793,7 @@ def approve_quote_action(request, token: str):
         raise Http404("Orçamento não encontrado.") from None
 
     if state == "aprovado_agora":
-        messages.success(request, "Orçamento aprovado! A equipe da Print Fornece já recebeu a confirmação.")
+        messages.success(request, "Orçamento aprovado! Agora você pode escolher abaixo como prefere pagar.")
     elif state == "aprovado":
         local = timezone.localtime(order.client_approved_at)
         messages.info(request, f"Este orçamento já foi aprovado em {local:%d/%m/%Y às %H:%M}.")
@@ -745,10 +804,185 @@ def approve_quote_action(request, token: str):
     elif state == "alterado":
         messages.error(request, "Este orçamento foi atualizado depois do envio do link. Peça o link novo à loja.")
 
-    url = reverse("orders:public_quote", kwargs={"token": token})
-    if sent_fingerprint:
-        url += f"?v={sent_fingerprint}"
-    return redirect(url)
+    anchor = "formas-pagamento" if state in ("aprovado_agora", "aprovado") and order.payment_status != Order.PaymentStatus.PAID else ""
+    return redirect(_public_quote_url(token, sent_fingerprint, anchor=anchor))
+
+
+@require_POST
+def public_quote_pay_pix(request, token: str):
+    """Gera (ou reaproveita) cobrança PIX Stone diretamente na página pública do orçamento aprovado."""
+    from apps.payments.stone.services.payments import get_or_create_public_pix
+    from apps.payments.stone.services.stone import StoneAPIError, StoneConfigurationError
+    from .services import quote_state
+
+    order = get_object_or_404(Order, quote_token=token)
+    sent_fingerprint = (request.POST.get("v") or "").strip()[:16]
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or "application/json" in request.headers.get("Accept", "")
+
+    if quote_state(order, sent_fingerprint) != "aprovado":
+        msg = "Aprove o orçamento antes de gerar o PIX."
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": msg}, status=400)
+        messages.error(request, msg)
+        return redirect(_public_quote_url(token, sent_fingerprint))
+
+    if _public_payment_rate_limited(request, token):
+        msg = "Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente."
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": msg}, status=429)
+        messages.error(request, msg)
+        return redirect(_public_quote_url(token, sent_fingerprint, anchor="formas-pagamento"))
+
+    try:
+        payment, reused = get_or_create_public_pix(order)
+    except (StoneAPIError, StoneConfigurationError) as exc:
+        msg = exc.user_message or "Não foi possível gerar o PIX agora. Tente novamente ou fale conosco no WhatsApp."
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": msg}, status=400)
+        messages.error(request, msg)
+        return redirect(_public_quote_url(token, sent_fingerprint, anchor="formas-pagamento"))
+
+    if is_ajax:
+        return JsonResponse({
+            "ok": True,
+            "reused": reused,
+            "payment_id": payment.pk,
+            "amount": f"{payment.valor:.2f}",
+            "pix_qr_code": payment.pix_qr_code,
+            "pix_qr_image_url": reverse("orders:public_quote_pix_qr", kwargs={"token": token, "payment_id": payment.pk}),
+        })
+    if not reused:
+        messages.success(request, "QR Code PIX gerado! Escaneie ou copie o código abaixo para pagar.")
+    return redirect(_public_quote_url(token, sent_fingerprint, anchor="formas-pagamento"))
+
+
+@require_POST
+def public_quote_pay_card(request, token: str):
+    """Gera (ou reaproveita) o Link de Pagamento no Cartão (Stone/Pagar.me) e redireciona para o checkout."""
+    from apps.payments import links
+    from apps.payments.stone.services.stone import StoneAPIError, StoneConfigurationError
+    from .services import quote_state
+
+    order = get_object_or_404(Order, quote_token=token)
+    sent_fingerprint = (request.POST.get("v") or "").strip()[:16]
+
+    if quote_state(order, sent_fingerprint) != "aprovado":
+        messages.error(request, "Aprove o orçamento antes de prosseguir para o pagamento no cartão.")
+        return redirect(_public_quote_url(token, sent_fingerprint))
+
+    if _public_payment_rate_limited(request, token):
+        messages.error(request, "Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.")
+        return redirect(_public_quote_url(token, sent_fingerprint, anchor="formas-pagamento"))
+
+    try:
+        link, _reused = links.gerar_publico(order)
+    except (links.LinkErro, StoneConfigurationError, StoneAPIError) as exc:
+        msg = getattr(exc, "user_message", None) or str(exc) or "Não foi possível abrir o pagamento no cartão agora."
+        messages.error(request, msg)
+        return redirect(_public_quote_url(token, sent_fingerprint, anchor="formas-pagamento"))
+
+    return redirect(link.url)
+
+
+@require_POST
+def public_quote_pay_retirada(request, token: str):
+    """Registra a opção do cliente de pagar na retirada na loja."""
+    from apps.notifications.services import notify_user
+    from .services import quote_state
+
+    order = get_object_or_404(Order.objects.select_related("responsible"), quote_token=token)
+    sent_fingerprint = (request.POST.get("v") or "").strip()[:16]
+
+    if quote_state(order, sent_fingerprint) != "aprovado":
+        messages.error(request, "Aprove o orçamento antes de informar a forma de pagamento.")
+        return redirect(_public_quote_url(token, sent_fingerprint))
+
+    if order.payment_status == Order.PaymentStatus.PAID or order.remaining_amount <= Decimal("0.00"):
+        messages.info(request, "Este pedido já está pago.")
+        return redirect(_public_quote_url(token, sent_fingerprint))
+
+    if order.payment_method != Order.PaymentMethod.ON_DELIVERY:
+        order.payment_method = Order.PaymentMethod.ON_DELIVERY
+        order.save(update_fields=["payment_method", "updated_at"])
+        OrderHistory.objects.create(
+            order=order,
+            user=None,
+            action="forma_pagamento_cliente",
+            description="Cliente informou na página do orçamento que pagará na retirada.",
+        )
+        if order.responsible:
+            notify_user(
+                order.responsible,
+                f"Pagamento na retirada — Pedido #{order.number}",
+                f"{order.client_name} informou na página do orçamento que vai pagar na retirada.",
+                f"/production/{order.pk}/",
+            )
+
+    messages.success(request, "Combinado! Seu pagamento ficou marcado para a retirada na loja (Dinheiro, Débito, Crédito ou PIX).")
+    return redirect(_public_quote_url(token, sent_fingerprint, anchor="formas-pagamento"))
+
+
+@require_GET
+def public_quote_pix_qr(request, token: str, payment_id: int):
+    """Serve a imagem PNG do QR Code PIX vinculada estritamente ao orçamento do token."""
+    from io import BytesIO
+    from apps.payments.models import StonePagamento
+
+    order = get_object_or_404(Order, quote_token=token)
+    payment = get_object_or_404(
+        StonePagamento,
+        pk=payment_id,
+        order=order,
+        metodo=StonePagamento.Metodo.PIX,
+    )
+    if not payment.pix_qr_code:
+        raise Http404("QR Code não disponível para esta cobrança.")
+    try:
+        import qrcode
+
+        image = qrcode.make(payment.pix_qr_code)
+        buffer = BytesIO()
+        image.save(buffer, format="PNG")
+    except Exception as exc:
+        raise Http404("Não foi possível renderizar o QR Code.") from exc
+    response = HttpResponse(buffer.getvalue(), content_type="image/png")
+    response["Cache-Control"] = "private, max-age=300"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@require_GET
+def public_quote_payment_status(request, token: str) -> JsonResponse:
+    """Consulta leve do status de pagamento do orçamento para atualização em tempo real do cliente."""
+    from django.core.cache import cache
+    from apps.payments import links
+    from apps.payments.stone.services.payments import active_order_pix_payment, refresh_payment
+
+    order = get_object_or_404(Order, quote_token=token)
+    if request.GET.get("sync") == "1" and order.payment_status != Order.PaymentStatus.PAID:
+        if cache.add(f"quote-pay-sync:{order.pk}", 1, 10):
+            active_pix = active_order_pix_payment(order)
+            if active_pix and active_pix.stone_payment_id:
+                try:
+                    refresh_payment(active_pix)
+                except Exception:
+                    pass
+            active_link = links.link_ativo(order)
+            if active_link:
+                try:
+                    links.conciliar_link(active_link)
+                except Exception:
+                    pass
+            order.refresh_from_db()
+
+    response = JsonResponse({
+        "paid": order.payment_status == Order.PaymentStatus.PAID,
+        "payment_status": order.payment_status,
+        "remaining_amount": f"{order.remaining_amount:.2f}",
+    })
+    response["Cache-Control"] = "no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @login_required
